@@ -28,7 +28,7 @@ from dataclasses import asdict, dataclass
 import requests
 from bs4 import BeautifulSoup
 
-BASE = "http://ufcstats.com"
+BASE = "https://www.ufcstats.com"
 LISTING_URL = BASE + "/statistics/fighters?char={char}&page=all"
 EVENTS_COMPLETED_URL = BASE + "/statistics/events/completed"
 FIGHTER_URL = BASE + "/fighter-details/{id}"
@@ -36,8 +36,14 @@ CLEARANCE_ENDPOINT = BASE + "/__c"
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ufcchatbot-scraper"
 
 CHALLENGE_MARKER = "Checking your browser"
-NONCE_RE = re.compile(r'nonce="([0-9a-f]+)"')
-ZEROS_RE = re.compile(r"Array\((\d+)\+1\)")
+NONCE_RE = re.compile(
+    r"""\bnonce\s*=\s*["']([0-9a-f]+)["']""",
+    re.IGNORECASE,
+)
+
+TARGET_RE = re.compile(
+    r"""\btarget\s*=\s*["'](0+)["']"""
+)
 FIGHTER_ID_RE = re.compile(r"/fighter-details/([0-9a-f]+)")
 FIGHT_ID_RE = re.compile(r"/fight-details/([0-9a-f]+)")
 EVENT_ID_RE = re.compile(r"/event-details/([0-9a-f]+)")
@@ -84,38 +90,75 @@ def make_session() -> requests.Session:
     return session
 
 
-def _solve_challenge(html: str) -> tuple[str, int] | None:
-    """Return (nonce, n) solving the proof-of-work, or None if not a challenge."""
-    if CHALLENGE_MARKER not in html:
+def _solve_challenge(js: str) -> tuple[str, int] | None:
+    nonce_match = NONCE_RE.search(js)
+    target_match = TARGET_RE.search(js)
+
+    if not nonce_match and not target_match:
         return None
-    nonce_match = NONCE_RE.search(html)
-    zeros_match = ZEROS_RE.search(html)
-    if not nonce_match or not zeros_match:
-        raise RuntimeError("Challenge page changed; cannot parse nonce/difficulty.")
+
+    if not nonce_match or not target_match:
+        raise RuntimeError(
+            "Challenge payload changed; cannot parse nonce/target."
+        )
+
     nonce = nonce_match.group(1)
-    target = "0" * int(zeros_match.group(1))
-    n = 0
-    while not hashlib.sha256(f"{nonce}:{n}".encode()).hexdigest().startswith(target):
-        n += 1
-    return nonce, n
+    target = target_match.group(1)
+
+    for n in range(2**63):
+        digest = hashlib.sha256(
+            f"{nonce}:{n}".encode("utf-8")
+        ).hexdigest()
+
+        if digest.startswith(target):
+            return nonce, n
+
+    raise RuntimeError("Proof-of-work search space exhausted.")
 
 
 def fetch(session: requests.Session, url: str, max_retries: int = 2) -> str:
     """GET a page, transparently clearing the proof-of-work wall if present."""
-    for _ in range(max_retries + 1):
-        resp = session.get(url, timeout=30)
+    for attempt in range(max_retries + 1):
+        resp = session.get(
+            url,
+            headers={"Referer": url},
+            timeout=30,
+            allow_redirects=True,
+        )
         resp.raise_for_status()
         solved = _solve_challenge(resp.text)
         if solved is None:
             return resp.text
         nonce, n = solved
-        session.post(
+        post = session.post(
             CLEARANCE_ENDPOINT,
             data={"nonce": nonce, "n": n},
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Origin": BASE,
+                "Referer": resp.url,
+            },
             timeout=30,
+            allow_redirects=True,
         )
-        # Cookie now set; loop re-fetches the real page.
+
+        if not 200 <= post.status_code < 300:
+            raise RuntimeError(
+                "Proof-of-work submission rejected: "
+                f"HTTP {post.status_code}, final_url={post.url!r}, "
+                f"cookies={session.cookies.get_dict()}"
+            )
+
+        # The browser reloads after POST /__c.  If the response did not create
+        # a cookie, retrying cannot help and the diagnostic should be explicit.
+        if not session.cookies:
+            raise RuntimeError(
+                "Proof-of-work submission returned success but no clearance "
+                f"cookie was stored (final_url={post.url!r})."
+            )
+
+        # Cookie now set; the next iteration re-fetches the real page.
+        time.sleep(0.2)
     raise RuntimeError(f"Still challenged after {max_retries} retries: {url}")
 
 
