@@ -10,6 +10,9 @@ export type FighterSummary = {
   figure: Variant | null;
   fullBody: Variant | null;
   headshotFallback: Variant | null;
+  headshotVariants?: Variant[];
+  figureVariants?: Variant[];
+  fullBodyVariants?: Variant[];
   figureRole: "half_body" | "full_body" | "headshot" | null;
 };
 export type RankingsData = {

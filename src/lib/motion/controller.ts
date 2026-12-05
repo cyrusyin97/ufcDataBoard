@@ -93,8 +93,11 @@ export class MotionController {
     };
   }
   private boutFades() {
-    return this.nodes(
-      "[data-bout-fade], [data-profile-fighter], [data-figure-heading], [data-figure-caption]",
+    const scope = this.root?.parentElement ?? this.root;
+    return Array.from(
+      scope?.querySelectorAll<HTMLElement>(
+        "[data-bout-fade], [data-profile-fighter], [data-figure-heading], [data-figure-caption]",
+      ) ?? [],
     ).filter((el) => el.dataset.boutTitle !== this.activeBout);
   }
   private skipNext = false;
@@ -269,7 +272,7 @@ export class MotionController {
       return true;
     const heading = this.nodes("[data-motion=category-heading]"),
       rows = this.nodes("[data-row-drawer]").filter(
-        (el) => getComputedStyle(el).visibility !== "hidden",
+        (el) => el.parentElement?.style.visibility !== "hidden",
       ),
       profile = this.nodes("[data-profile-fighter]");
     const image = this.nodes(
@@ -489,13 +492,11 @@ export class MotionController {
             x: source.x - target.x,
             y: source.y - target.y,
             scale: source.fontSize / target.fontSize,
-            color: source.color,
           },
           {
             x: 0,
             y: 0,
             scale: 1,
-            color: target.color,
             duration: flightSeconds,
             ease: "power3.inOut",
           },
@@ -516,7 +517,7 @@ export class MotionController {
     );
     const heading = this.nodes("[data-motion=category-heading]"),
       rows = this.nodes("[data-row-drawer]").filter(
-        (el) => getComputedStyle(el).visibility !== "hidden",
+        (el) => el.parentElement?.style.visibility !== "hidden",
       ),
       profile = this.nodes("[data-profile-fighter]");
     if (this.kind === "category") {
@@ -563,9 +564,8 @@ export class MotionController {
               x: source.x - target.x,
               y: source.y - target.y,
               scale: source.fontSize / target.fontSize,
-              color: source.color,
             },
-            { x: 0, y: 0, scale: 1, color: target.color, duration: 1 },
+            { x: 0, y: 0, scale: 1, duration: 1 },
             0,
           );
         }

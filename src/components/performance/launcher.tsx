@@ -8,7 +8,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
 const Panel = lazy(() => import("./panel"));
 class PanelBoundary extends Component<
   { children: ReactNode; onClose(): void },
@@ -25,7 +24,7 @@ class PanelBoundary extends Component<
     return this.state.failed ? (
       <div
         role="alert"
-        className="fixed top-4 right-4 z-[100] border border-line bg-[#19191a] p-4 text-sm"
+        className="fixed top-4 right-4 z-[100] border border-line bg-surface p-4 text-sm"
       >
         Diagnostics unavailable.{" "}
         <button
@@ -41,8 +40,9 @@ class PanelBoundary extends Component<
   }
 }
 export function PerformanceLauncher() {
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -66,67 +66,81 @@ export function PerformanceLauncher() {
         return;
       event.preventDefault();
       previousFocus.current = document.activeElement as HTMLElement;
-      setMenu({
-        x: Math.max(8, Math.min(event.clientX, innerWidth - 220)),
-        y: Math.max(8, Math.min(event.clientY, innerHeight - 56)),
-      });
-    };
-    const dismiss = (event: PointerEvent) => {
-      if (
-        !(event.target instanceof Element) ||
-        !event.target.closest("[data-performance-menu]")
-      )
-        setMenu(null);
+      const anchor = anchorRef.current;
+      const menu = menuRef.current;
+      if (!anchor || !menu) return;
+      anchor.style.left = `${event.clientX}px`;
+      anchor.style.top = `${event.clientY}px`;
+      if (!CSS.supports("position-area: block-end")) {
+        menu.style.left = `${Math.max(8, Math.min(event.clientX, innerWidth - 220))}px`;
+        menu.style.top = `${Math.max(8, Math.min(event.clientY, innerHeight - 56))}px`;
+      }
+      if (menu.matches(":popover-open")) menu.hidePopover();
+      menu.showPopover();
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && menu) {
-        setMenu(null);
-        previousFocus.current?.focus({ preventScroll: true });
+      if (event.altKey && event.shiftKey && event.key.toLowerCase() === "d") {
+        event.preventDefault();
+        previousFocus.current = document.activeElement as HTMLElement;
+        setOpen((current) => !current);
       }
     };
     document.addEventListener("contextmenu", context);
-    document.addEventListener("pointerdown", dismiss);
     document.addEventListener("keydown", key);
     return () => {
       document.removeEventListener("contextmenu", context);
-      document.removeEventListener("pointerdown", dismiss);
       document.removeEventListener("keydown", key);
     };
-  }, [menu]);
+  }, []);
   useEffect(() => {
-    if (menu) menuButton.current?.focus();
-  }, [menu]);
-  if (!menu && !open) return null;
-  return createPortal(
+    const menu = menuRef.current;
+    if (!menu) return;
+    const onToggle = (event: Event) => {
+      if ((event as ToggleEvent).newState === "open") {
+        menuButton.current?.focus();
+      }
+    };
+    menu.addEventListener("toggle", onToggle);
+    return () => menu.removeEventListener("toggle", onToggle);
+  }, []);
+  return (
     <>
-      {menu && (
-        <div
-          data-performance-ui
-          data-performance-menu
-          role="menu"
-          aria-label="Page diagnostics"
-          className="fixed z-[100] w-[212px] border border-line bg-[#19191a] p-1 text-[13px] text-[#eeeae2] shadow-xl"
-          style={{ left: menu.x, top: menu.y }}
+      <span ref={anchorRef} className="context-anchor" aria-hidden="true" />
+      <div
+        ref={menuRef}
+        popover="auto"
+        data-performance-ui
+        data-performance-menu
+        role="menu"
+        aria-label="Page diagnostics"
+        className="context-popover w-[212px] border border-line bg-surface p-1 text-[0.8125rem] text-cream shadow-xl"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            menuRef.current?.hidePopover();
+            previousFocus.current?.focus({ preventScroll: true });
+          }
+        }}
+      >
+        <button
+          ref={menuButton}
+          type="button"
+          role="menuitem"
+          className="w-full cursor-pointer px-3 py-2 text-left hover:bg-[#323232]"
+          onClick={() => {
+            menuRef.current?.hidePopover();
+            setOpen(true);
+          }}
         >
-          <button
-            ref={menuButton}
-            role="menuitem"
-            className="w-full cursor-pointer px-3 py-2 text-left hover:bg-[#323232]"
-            onClick={() => {
-              setMenu(null);
-              setOpen(true);
-            }}
-          >
-            Stats for nerds
-          </button>
-        </div>
-      )}
+          Stats for nerds
+        </button>
+      </div>
       {open && (
         <PanelBoundary onClose={() => setOpen(false)}>
           <Suspense
             fallback={
               <div
-                className="fixed top-4 right-4 z-[100] bg-[#19191a] p-4"
+                className="fixed top-4 right-4 z-[100] bg-surface p-4"
                 role="status"
               >
                 Loading diagnostics…
@@ -142,7 +156,6 @@ export function PerformanceLauncher() {
           </Suspense>
         </PanelBoundary>
       )}
-    </>,
-    document.body,
+    </>
   );
 }

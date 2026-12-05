@@ -20,7 +20,7 @@ export function readRankings(): RankingsData {
   rankings = data;
   return data;
 }
-export function readInitialFighter(version: string, id: string) {
+export function readInitialFighter(version: string, id: string, full = false) {
   const bundle = bundleSchema.parse(
     JSON.parse(
       readFileSync(
@@ -35,5 +35,5 @@ export function readInitialFighter(version: string, id: string) {
       ),
     ),
   );
-  return { ...bundle, records: bundle.records.slice(0, 3) };
+  return full ? bundle : { ...bundle, records: bundle.records.slice(0, 3) };
 }

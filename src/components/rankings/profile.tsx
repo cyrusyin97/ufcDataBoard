@@ -9,6 +9,11 @@ import {
   heightText,
   reachText,
 } from "@/lib/domain/format";
+const recentDateFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
 export function FighterProfile({
   bundle,
   rank,
@@ -42,7 +47,7 @@ export function FighterProfile({
       data-final-text="true"
       className="relative z-10 flex flex-col border-l border-line pt-[22px] pb-5 pl-7 max-[900px]:col-span-full max-[900px]:border-t max-[900px]:border-l-0 max-[900px]:pl-0"
     >
-      <div className="flex justify-between text-[10px] tracking-[1.4px]">
+      <div className="flex justify-between text-[0.625rem] tracking-[1.4px]">
         <span>{en.profile}</span>
         <span className="text-accent">
           {rank === 0 ? "CHAMPION" : rank === null ? "ARCHIVE" : `#${rank}`}
@@ -56,7 +61,7 @@ export function FighterProfile({
             : `Open recorded history for ${p.displayName}`
         }
         aria-expanded={historyOpen}
-        aria-controls="records-panel"
+        aria-controls={historyOpen ? "records-panel" : undefined}
         onClick={(e) => {
           if (onHistory && normalClick(e)) {
             e.preventDefault();
@@ -66,14 +71,15 @@ export function FighterProfile({
         className="mt-[22px] block hover:text-accent"
         title={`Career record source: ${p.fieldSources.careerRecord}`}
       >
-        <p className="flex items-center justify-between text-[10px] tracking-[1.2px] text-muted">
+        <p className="flex items-center justify-between text-[0.625rem] tracking-[1.2px] text-muted">
           {en.careerRecord}
-          <span aria-hidden="true" className="text-[16px] leading-[.5]">
+          <span aria-hidden="true" className="text-[1rem] leading-[.5]">
             {historyOpen ? "↙" : "↗"}
           </span>
         </p>
         <div
-          className="mt-3 mb-2 flex items-center gap-2 font-display text-[clamp(43px,4.5vw,68px)] leading-none tracking-[-1px]"
+          role="group"
+          className="mt-3 mb-2 flex items-center gap-2 font-display text-[clamp(2.6875rem,1.25rem+2.9826vw,4.25rem)] leading-none tracking-[-1px]"
           aria-label={`Career record ${recordText(record)}`}
         >
           {[record.wins, record.losses, record.draws].map((value, i) => (
@@ -92,13 +98,13 @@ export function FighterProfile({
             </span>
           ))}
         </div>
-        <div className="flex gap-5 text-[10px] tracking-[1.2px] text-muted">
+        <div className="flex gap-5 text-[0.625rem] tracking-[1.2px] text-muted">
           <span>WINS</span>
           <span>LOSSES</span>
           <span>DRAWS</span>
         </div>
         {record.noContests !== null && record.noContests > 0 && (
-          <p className="mt-2 text-[10px] text-muted">
+          <p className="mt-2 text-[0.625rem] text-muted">
             {record.noContests} NO CONTESTS
           </p>
         )}
@@ -115,24 +121,19 @@ export function FighterProfile({
             title={`Source: ${p.fieldSources.finishCounts ?? "Unavailable"}`}
           >
             <div className="flex items-baseline justify-between">
-              <span className="text-[10px] tracking-[1.1px] text-[#c0bbb4]">
+              <span className="text-[0.625rem] tracking-[1.1px] text-[#c0bbb4]">
                 {label}
               </span>
-              <strong className="font-display text-[26px] leading-none font-normal">
+              <strong className="font-display text-[1.625rem] leading-none font-normal">
                 {count === null ? "—" : String(count).padStart(2, "0")}
               </strong>
             </div>
-            <div className="mt-[9px] h-[2px] bg-[#343232]">
-              <span
-                className="block h-full bg-accent"
-                style={{
-                  width:
-                    count === null || record.wins === null
-                      ? "0%"
-                      : `${Math.min(100, (count / Math.max(record.wins, 1)) * 100)}%`,
-                }}
-              />
-            </div>
+            <progress
+              className="finish-progress mt-[9px]"
+              aria-label={`${label}: ${count ?? 0} of ${record.wins ?? 0} wins`}
+              value={count ?? 0}
+              max={Math.max(record.wins ?? 1, 1)}
+            />
           </div>
         ))}
       </div>
@@ -143,19 +144,19 @@ export function FighterProfile({
             className="flex items-baseline justify-between"
             title={`Source: ${source}`}
           >
-            <dt className="text-[10px] tracking-[1.3px] text-muted">
+            <dt className="text-[0.625rem] tracking-[1.3px] text-muted">
               <MotionText
                 field={`label-${String(label).toLowerCase()}`}
                 text={String(label)}
               />
             </dt>
-            <dd className="font-display text-[19px] leading-none tracking-[.3px]">
+            <dd className="font-display text-[1.1875rem] leading-none tracking-[.3px]">
               <MotionText
                 field={String(label).toLowerCase()}
                 text={String(value ?? "—")}
               />{" "}
               {value !== null && (
-                <small className="font-body text-[8px] text-muted">
+                <small className="font-body text-[0.5rem] text-muted">
                   {unit}
                 </small>
               )}
@@ -164,7 +165,7 @@ export function FighterProfile({
         ))}
       </dl>
       <div className="mt-4">
-        <div className="flex justify-between text-[10px] tracking-[1.1px]">
+        <div className="flex justify-between text-[0.625rem] tracking-[1.1px]">
           <span>{en.recent}</span>
           <span className="text-muted">LATEST FIRST</span>
         </div>
@@ -191,20 +192,16 @@ export function FighterProfile({
               data-recent-result={r.result}
             >
               <span
-                className={`grid size-[26px] place-items-center border font-display text-[15px] ${r.result === "L" ? "border-[#784441] bg-[#342221] text-[#ed8880]" : "border-[#66635e] bg-[#252625]"}`}
+                className={`grid size-[26px] place-items-center border font-display text-[0.9375rem] ${r.result === "L" ? "border-[#784441] bg-[#342221] text-[#ed8880]" : "border-[#66635e] bg-[#252625]"}`}
               >
                 {r.result}
               </span>
               <time
-                className="text-[10px] leading-[1.5] whitespace-pre-line text-[#a7a19a]"
+                className="text-[0.625rem] leading-[1.5] whitespace-pre-line text-[#a7a19a]"
                 dateTime={r.date ?? undefined}
               >
                 {r.date
-                  ? new Intl.DateTimeFormat("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      timeZone: "UTC",
-                    }).format(new Date(`${r.date}T00:00:00Z`)) +
+                  ? recentDateFormat.format(new Date(`${r.date}T00:00:00Z`)) +
                     "\n" +
                     r.date.slice(0, 4)
                   : "—"}
@@ -220,7 +217,7 @@ export function FighterProfile({
         href={p.sourceObservations.ufcCom?.sourceUrl ?? p.sourceUrl}
         target="_blank"
         rel="noreferrer"
-        className="mt-[18px] flex items-center justify-between border-t border-line pt-[14px] text-[10px] tracking-[1.3px] hover:text-accent"
+        className="mt-[18px] flex items-center justify-between border-t border-line pt-[14px] text-[0.625rem] tracking-[1.3px] hover:text-accent"
       >
         {p.sourceObservations.ufcCom ? en.officialProfile : en.statsProfile}
         <span aria-hidden="true">↗</span>

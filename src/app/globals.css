@@ -3,68 +3,208 @@
 
 @font-face {
   font-family: Barlow;
-  src: url("/fonts/font-0.ttf") format("truetype");
+  src:
+    url("/fonts/font-0.woff2") format("woff2"),
+    url("/fonts/font-0.ttf") format("truetype");
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
   font-family: "Barlow Condensed";
-  src: url("/fonts/font-5.ttf") format("truetype");
+  src:
+    url("/fonts/font-5.woff2") format("woff2"),
+    url("/fonts/font-5.ttf") format("truetype");
   font-weight: 700;
   font-display: swap;
 }
 @font-face {
   font-family: Barlow;
-  src: url("/fonts/font-1.ttf") format("truetype");
+  src:
+    url("/fonts/font-1.woff2") format("woff2"),
+    url("/fonts/font-1.ttf") format("truetype");
   font-weight: 500;
   font-display: swap;
 }
 @font-face {
   font-family: Barlow;
-  src: url("/fonts/font-2.ttf") format("truetype");
+  src:
+    url("/fonts/font-2.woff2") format("woff2"),
+    url("/fonts/font-2.ttf") format("truetype");
   font-weight: 600;
   font-display: swap;
 }
 @font-face {
   font-family: Barlow;
-  src: url("/fonts/font-3.ttf") format("truetype");
+  src:
+    url("/fonts/font-3.woff2") format("woff2"),
+    url("/fonts/font-3.ttf") format("truetype");
   font-weight: 700;
   font-display: swap;
 }
 @font-face {
   font-family: "Barlow Condensed";
-  src: url("/fonts/font-4.ttf") format("truetype");
+  src:
+    url("/fonts/font-4.woff2") format("woff2"),
+    url("/fonts/font-4.ttf") format("truetype");
   font-weight: 600;
   font-display: swap;
 }
 @font-face {
   font-family: "Barlow Condensed";
-  src: url("/fonts/font-6.ttf") format("truetype");
+  src:
+    url("/fonts/font-6.woff2") format("woff2"),
+    url("/fonts/font-6.ttf") format("truetype");
   font-weight: 800;
   font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Fallback";
+  src: local("Arial");
+  ascent-override: 100%;
+  descent-override: 20%;
+  line-gap-override: 0%;
+  size-adjust: 100%;
+}
+@font-face {
+  font-family: "Barlow Condensed Fallback";
+  src: local("Arial Narrow"), local("Arial");
+  ascent-override: 100%;
+  descent-override: 20%;
+  line-gap-override: 0%;
+  size-adjust: 86%;
 }
 @theme {
   --color-canvas: #111112;
   --color-panel: #151516;
+  --color-surface: #19191a;
+  --color-surface-elevated: #202021;
+  --color-surface-floating: #242425;
+  --color-control-bg: #1b1b1c;
+  --color-control-border: #66635f;
+  --color-card-border: #363636;
+  --color-panel-border: #5a5550;
   --color-cream: #eeeae2;
   --color-muted: #9b9996;
   --color-line: #323232;
   --color-accent: #e83c39;
-  --font-body: Barlow, sans-serif;
-  --font-display: "Barlow Condensed", sans-serif;
+  --color-accent-text: #f05652;
+  --font-body: Barlow, "Barlow Fallback", sans-serif;
+  --font-display: "Barlow Condensed", "Barlow Condensed Fallback", sans-serif;
+}
+:root {
+  color-scheme: dark;
+  accent-color: var(--color-accent);
 }
 body {
+  margin: 0;
   background: var(--color-canvas);
   color: var(--color-cream);
   font-family: var(--font-body);
+  font-size-adjust: from-font;
+  line-height: normal;
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  color: var(--color-cream);
 }
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 4px;
 }
-
-body {
-  margin: 0;
-  line-height: normal;
-  -webkit-font-smoothing: antialiased;
+@layer components {
+  .finish-progress {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 2px;
+    border: 0 solid;
+    background: #343232;
+    overflow: clip;
+  }
+  .finish-progress::-webkit-progress-bar {
+    background: transparent;
+  }
+  .finish-progress::-webkit-progress-value {
+    background: var(--color-accent);
+  }
+  .finish-progress::-moz-progress-bar {
+    background: var(--color-accent);
+  }
+  .division-trigger {
+    anchor-name: --division-trigger;
+  }
+  .division-popover {
+    margin: 0;
+    inset: auto;
+    color: var(--color-cream);
+  }
+  @supports (position-area: block-end) {
+    .division-popover {
+      position-anchor: --division-trigger;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-block;
+      width: anchor-size(width);
+      margin-block-start: 6px;
+    }
+  }
+  .context-anchor {
+    position: fixed;
+    inline-size: 0;
+    block-size: 0;
+    pointer-events: none;
+    anchor-name: --perf-context-anchor;
+  }
+  .context-popover {
+    margin: 0;
+    inset: auto;
+    color: var(--color-cream);
+  }
+  @supports (position-area: block-end) {
+    .context-popover {
+      position-anchor: --perf-context-anchor;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks:
+        flip-block,
+        flip-inline,
+        flip-block flip-inline;
+    }
+  }
+  .floating-popover {
+    margin: 0;
+    inset: auto;
+    color: var(--color-cream);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .division-popover,
+    .context-popover,
+    .floating-popover {
+      opacity: 0;
+      transition:
+        opacity 0.14s ease-out,
+        display 0.14s ease-out,
+        overlay 0.14s ease-out;
+      transition-behavior: allow-discrete;
+    }
+    .division-popover:popover-open,
+    .context-popover:popover-open,
+    .floating-popover:popover-open {
+      opacity: 1;
+      @starting-style {
+        opacity: 0;
+      }
+    }
+  }
+}
+@media (forced-colors: active) {
+  [role="option"][aria-selected="true"] [data-row-drawer] {
+    border: 2px solid Highlight;
+  }
+  [aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .finish-progress {
+    border: 1px solid CanvasText;
+  }
 }

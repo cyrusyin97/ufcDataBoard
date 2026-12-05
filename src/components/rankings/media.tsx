@@ -6,18 +6,28 @@ import { useState } from "react";
 import type { FighterSummary, Variant } from "./types";
 export function FighterImage({
   image,
+  variants,
+  sizes,
   name,
   className,
   eager = false,
+  priority,
   onFailure,
 }: {
   image: Variant | null;
+  variants?: Variant[];
+  sizes?: string;
   name: string;
   className: string;
   eager?: boolean;
+  priority?: "high" | "low";
   onFailure?: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  const srcSet =
+    variants && variants.length > 1 && sizes
+      ? variants.map((v) => `${v.url} ${v.width}w`).join(", ")
+      : undefined;
   return image && !failed ? (
     <img
       ref={(node) => {
@@ -27,12 +37,14 @@ export function FighterImage({
         }
       }}
       src={image.url}
+      srcSet={srcSet}
+      sizes={srcSet ? sizes : undefined}
       width={image.width}
       height={image.height}
       alt={name}
       draggable={false}
       loading={eager ? "eager" : "lazy"}
-      fetchPriority={eager ? "high" : "auto"}
+      fetchPriority={priority ?? (eager ? "high" : undefined)}
       onError={() => {
         setFailed(true);
         onFailure?.();
@@ -41,6 +53,7 @@ export function FighterImage({
     />
   ) : (
     <span
+      role="img"
       aria-label={`${name} image unavailable`}
       className="grid h-full w-full origin-top-left place-items-center font-display text-5xl text-muted"
     >
@@ -93,7 +106,7 @@ export function FighterFigure({
       </div>
       {detail && (
         <button
-          className="absolute top-[27px] left-0 z-40 cursor-pointer text-[10px] tracking-[1.2px] uppercase hover:text-accent"
+          className="absolute top-[21px] left-0 z-40 inline-flex min-h-6 cursor-pointer items-center text-[0.625rem] tracking-[1.2px] uppercase hover:text-accent"
           onClick={onReturn}
         >
           ← Back to rankings
@@ -104,7 +117,7 @@ export function FighterFigure({
         data-final-text="true"
         className={`relative z-30 ${detail ? "pt-[77px] pl-0" : "pt-7 pl-6"}`}
       >
-        <p className="flex items-center gap-2 text-[10px] tracking-[1.25px] uppercase">
+        <p className="flex items-center gap-2 text-[0.625rem] tracking-[1.25px] uppercase">
           <i className="h-[2px] w-[17px] bg-accent" />
           {rank === 0
             ? "World champion"
@@ -113,7 +126,7 @@ export function FighterFigure({
               : `Rank #${rank}`}
         </p>
         <h2
-          className={`mt-[17px] mb-[11px] font-display font-bold leading-[.88] tracking-[-1.2px] uppercase [text-shadow:0_2px_22px_#1118] ${detail ? "text-[44px] max-[1100px]:text-[37px]" : fighter.name.length > 22 ? "text-[clamp(40px,4.2vw,62px)]" : "text-[clamp(49px,5.1vw,76px)]"}`}
+          className={`mt-[17px] mb-[11px] font-display font-bold leading-[.88] tracking-[-1.2px] uppercase [text-shadow:0_2px_22px_#1118] ${detail ? "text-[2.75rem] max-[1100px]:text-[2.3125rem]" : fighter.name.length > 22 ? "text-[clamp(2.5rem,1.25rem+2.683vw,3.875rem)]" : "text-[clamp(3.0625rem,1.5rem+3.279vw,4.75rem)]"}`}
         >
           <span className="block text-[.48em] leading-[1.3] tracking-[.4px]">
             <MotionText field="name" text={names[0]} />
@@ -124,7 +137,7 @@ export function FighterFigure({
             offset={names[0].length + 1}
           />
         </h2>
-        <p className="text-[10px] text-[#b1ada7]">
+        <p className="text-[0.625rem] text-[#b1ada7]">
           {nickname ? `“${nickname}”` : "—"}
         </p>
       </div>
@@ -139,7 +152,7 @@ export function FighterFigure({
       />
       <p
         data-figure-caption="true"
-        className="absolute right-2 bottom-[29px] left-6 z-50 flex items-center gap-[9px] text-[10px] tracking-[1.2px] uppercase text-[#bbb5ac]"
+        className="absolute right-2 bottom-[29px] left-6 z-50 flex items-center gap-[9px] text-[0.625rem] tracking-[1.2px] uppercase text-[#bbb5ac]"
       >
         <span className="h-px w-[25px] bg-accent" />
         {place ?? "—"}
@@ -175,8 +188,11 @@ function FigurePortrait({
       <FighterImage
         key={image?.url ?? "initials"}
         image={image}
+        variants={role === "half_body" ? fighter.figureVariants : undefined}
+        sizes={role === "half_body" ? "320px" : undefined}
         name={fighter.name}
         eager
+        priority="high"
         onFailure={() =>
           setAttempt(
             attempt === 0 &&

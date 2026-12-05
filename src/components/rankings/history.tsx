@@ -41,6 +41,10 @@ export function FightHistory({
   const scroll = useRef<HTMLDivElement>(null);
   const restoreId = restoreBout?.id,
     restoreTop = restoreBout?.scrollTop;
+  const restoreIndex = restoreId
+    ? bundle.records.findIndex((r) => r.id === restoreId)
+    : -1;
+  const eagerCutoff = Math.max(6, restoreIndex);
   useLayoutEffect(() => {
     const region = scroll.current;
     if (!region) return;
@@ -61,7 +65,7 @@ export function FightHistory({
     <section
       id="records-panel"
       aria-label="Recorded fight history"
-      className="relative z-10 my-[27px] mr-6 ml-[18px] flex min-h-0 min-w-0 flex-col border border-[#363636] bg-[#19191a] max-[1100px]:mr-5 max-[1100px]:ml-[10px] max-[900px]:mx-0 max-[600px]:my-0 max-[600px]:min-h-[440px] max-[600px]:max-h-[540px]"
+      className="relative z-10 my-[27px] mr-6 ml-[18px] flex min-h-0 min-w-0 flex-col border border-card-border bg-surface max-[1100px]:mr-5 max-[1100px]:ml-[10px] max-[900px]:mx-0 max-[600px]:my-0 max-[600px]:min-h-[440px] max-[600px]:max-h-[540px]"
       data-history-fighter={bundle.profile.id}
     >
       <div
@@ -69,49 +73,51 @@ export function FightHistory({
         className="flex items-end justify-between gap-2 px-6 pt-6 pb-5 max-[1100px]:px-4"
       >
         <div>
-          <p className="text-[8px] tracking-[1.4px] text-muted">
+          <p className="text-[0.5rem] tracking-[1.4px] text-muted">
             UFCSTATS · RECORDED BOUTS
           </p>
           <h3
             id="history-heading"
             tabIndex={-1}
-            className="mt-[9px] font-display text-[35px] leading-none tracking-[.4px] uppercase"
+            className="mt-[9px] font-display text-[2.1875rem] leading-none tracking-[.4px] uppercase text-balance"
           >
             {en.history}
           </h3>
         </div>
         <p
-          className="font-display text-[33px] leading-none"
+          role="group"
+          className="font-display text-[2.0625rem] leading-none"
           aria-label={`${bundle.records.length} recorded fights`}
         >
           {bundle.records.length}{" "}
-          <small className="font-body text-[8px] tracking-[.8px] text-muted">
+          <small className="font-body text-[0.5rem] tracking-[.8px] text-muted">
             FIGHTS
           </small>
         </p>
       </div>
       <div
         data-bout-fade="true"
-        className="flex justify-between border-y border-[#343434] px-6 py-[13px] text-[8px] tracking-[1.1px] text-muted max-[1100px]:px-4"
+        className="flex justify-between border-y border-[#343434] px-6 py-[13px] text-[0.5rem] tracking-[1.1px] text-muted max-[1100px]:px-4"
       >
         <span>RESULT / OPPONENT</span>
         <span>DATE / METHOD</span>
       </div>
       <div
         ref={scroll}
+        role="region"
         data-history-scroll="true"
         tabIndex={0}
         aria-label="Recorded fights"
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[23px] [scrollbar-color:#595451_transparent] [scrollbar-width:thin] max-[1100px]:px-4"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[23px] [scrollbar-color:#736e6a_transparent] max-[1100px]:px-4"
       >
         {bundle.records.length === 0 && (
           <p className="py-8 text-sm text-muted">{en.emptyHistory}</p>
         )}
-        {bundle.records.map((record) => (
+        {bundle.records.map((record, index) => (
           <article
             key={record.id}
             data-fight-id={record.id}
-            className="grid grid-cols-[28px_minmax(0,1fr)_88px] items-start gap-[14px] border-b border-[#353535] pt-[19px] pb-[17px] max-[1100px]:grid-cols-[24px_minmax(0,1fr)_74px] max-[1100px]:gap-[9px]"
+            className={`grid grid-cols-[28px_minmax(0,1fr)_88px] items-start gap-[14px] border-b border-[#353535] pt-[19px] pb-[17px] max-[1100px]:grid-cols-[24px_minmax(0,1fr)_74px] max-[1100px]:gap-[9px] ${index > eagerCutoff ? "[content-visibility:auto] [contain-intrinsic-block-size:auto_124px]" : ""}`}
           >
             <a
               data-bout-fade="true"
@@ -121,7 +127,7 @@ export function FightHistory({
                   : (record.sourceUrl ?? undefined)
               }
               aria-label={`Open bout result: ${record.eventName}`}
-              className={`mt-[2px] grid h-7 w-[27px] place-items-center border font-display text-[15px] hover:border-accent focus-visible:outline-accent ${record.result === "L" ? "border-[#76433f] bg-[#372321] text-[#ed8880]" : "border-[#68645e] bg-[#292a28]"}`}
+              className={`mt-[2px] grid h-7 w-[27px] place-items-center border font-display text-[0.9375rem] hover:border-accent focus-visible:outline-accent ${record.result === "L" ? "border-[#76433f] bg-[#372321] text-[#ed8880]" : "border-[#68645e] bg-[#292a28]"}`}
               onClick={(e) => {
                 if (onBout && normalClick(e)) {
                   e.preventDefault();
@@ -136,7 +142,7 @@ export function FightHistory({
                 href={detailUrl(divisionId, record.opponentId)}
                 data-bout-fade="true"
                 data-opponent-id={record.opponentId}
-                className="inline-block font-display text-[22px] leading-[1.05] tracking-[.1px] uppercase hover:text-accent focus-visible:text-accent max-[1100px]:text-[19px]"
+                className="inline-block font-display text-[1.375rem] leading-[1.05] tracking-[.1px] uppercase hover:text-accent focus-visible:text-accent max-[1100px]:text-[1.1875rem]"
                 onClick={(e) => {
                   if (normalClick(e)) {
                     e.preventDefault();
@@ -181,7 +187,7 @@ export function FightHistory({
                 data-bout-fade="true"
                 aria-label={`Preview ${record.opponentName ?? "opponent"}`}
                 aria-haspopup="dialog"
-                className="ml-2 cursor-pointer px-1 text-[13px] text-muted hover:text-accent"
+                className="ml-1 inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center align-middle text-[0.8125rem] text-muted hover:text-accent"
                 onClick={(e) =>
                   onPreview({
                     id: record.opponentId,
@@ -194,7 +200,7 @@ export function FightHistory({
               >
                 ⓘ
               </button>
-              <p className="mt-2 font-display text-[13px] leading-[1.45] uppercase text-[#c2bcb4]">
+              <p className="mt-2 font-display text-[0.8125rem] leading-[1.45] uppercase text-[#c2bcb4]">
                 {onBout ? (
                   <a
                     data-bout-title={record.id}
@@ -218,7 +224,7 @@ export function FightHistory({
               </p>
               <p
                 data-bout-fade="true"
-                className="mt-1 text-[9px] leading-[1.45] text-[#a8a29a]"
+                className="mt-1 text-[0.5625rem] leading-[1.45] text-[#a8a29a]"
               >
                 {record.location ?? "—"}
               </p>
@@ -229,14 +235,14 @@ export function FightHistory({
             >
               <time
                 dateTime={record.date ?? undefined}
-                className="text-[9px] whitespace-nowrap text-[#ded8ce]"
+                className="text-[0.5625rem] whitespace-nowrap text-[#ded8ce]"
               >
                 {record.date ?? "—"}
               </time>
-              <span className="mt-1 text-[9px] tracking-[.6px] text-[#c8c2b8]">
+              <span className="mt-1 text-[0.5625rem] tracking-[.6px] text-[#c8c2b8]">
                 {record.method ?? "—"}
               </span>
-              <span className="text-[9px] text-[#aaa39a]">
+              <span className="text-[0.5625rem] text-[#aaa39a]">
                 R{record.round ?? "—"} · {record.time ?? "—"}
               </span>
             </div>
@@ -245,7 +251,7 @@ export function FightHistory({
       </div>
       <p
         data-bout-fade="true"
-        className="flex min-h-10 items-center border-t border-[#343434] px-6 text-[8px] tracking-[.9px] text-muted max-[1100px]:px-4"
+        className="flex min-h-10 items-center border-t border-[#343434] px-6 text-[0.5rem] tracking-[.9px] text-muted max-[1100px]:px-4"
       >
         {en.coverage}
       </p>

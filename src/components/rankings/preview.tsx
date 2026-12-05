@@ -89,6 +89,14 @@ export function OpponentPreview({
     }
   }, [content]);
   useLayoutEffect(() => {
+    const el = card.current;
+    if (!el || typeof el.showPopover !== "function") return;
+    if (!el.matches(":popover-open")) el.showPopover();
+    return () => {
+      if (el.matches(":popover-open")) el.hidePopover();
+    };
+  }, []);
+  useLayoutEffect(() => {
     const place = () => {
       const trigger = triggerRef.current?.getBoundingClientRect();
       if (!trigger || !card.current) return;
@@ -130,10 +138,11 @@ export function OpponentPreview({
   return (
     <div
       ref={card}
+      popover="manual"
       role="dialog"
       aria-label={`${anchor.name} brief profile`}
       data-preview-fighter={anchor.id}
-      className="fixed z-50 max-h-[calc(100dvh-28px)] w-[320px] overflow-y-auto max-w-[calc(100vw-28px)] border border-[#5b5751] bg-[#242425] px-5 pt-[18px] pb-4 shadow-[0_14px_60px_#0009]"
+      className="floating-popover fixed max-h-[calc(100dvh-28px)] w-[320px] overflow-y-auto max-w-[calc(100vw-28px)] border border-[#5b5751] bg-surface-floating px-5 pt-[18px] pb-4 shadow-[0_14px_60px_#0009]"
       style={position}
       onPointerEnter={onEnter}
       onPointerLeave={onLeave}
@@ -142,11 +151,11 @@ export function OpponentPreview({
         if (!e.currentTarget.contains(e.relatedTarget)) onLeave();
       }}
     >
-      <div className="flex items-center justify-between text-[8px] tracking-[1.5px] text-muted">
+      <div className="flex items-center justify-between text-[0.5rem] tracking-[1.5px] text-muted">
         <span>OPPONENT PROFILE</span>
         <button
           aria-label="Close opponent profile"
-          className="cursor-pointer text-xl"
+          className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center text-xl leading-none"
           onClick={onClose}
         >
           ×
@@ -158,17 +167,20 @@ export function OpponentPreview({
             <div className="h-[91px] w-[75px] shrink-0 overflow-hidden bg-[#363432]">
               <FighterImage
                 image={content.fighter.thumbnail}
+                variants={content.fighter.headshotVariants}
+                sizes="146px"
                 name={profile.displayName}
                 className="h-full w-full object-cover object-top"
-                eager
               />
             </div>
             <div className="min-w-0">
-              <p className="text-[8px] text-muted">{profile.nickname ?? "—"}</p>
-              <h4 className="mt-[6px] mb-[10px] font-display text-[27px] leading-[1.05] uppercase">
+              <p className="text-[0.5rem] text-muted">
+                {profile.nickname ?? "—"}
+              </p>
+              <h3 className="mt-[6px] mb-[10px] font-display text-[1.6875rem] leading-[1.05] uppercase">
                 <MotionText field="name" text={profile.displayName} />
-              </h4>
-              <p className="font-display text-[25px] leading-none">
+              </h3>
+              <p className="font-display text-[1.5625rem] leading-none">
                 {(["wins", "losses", "draws"] as const).map((field, i) => (
                   <span key={field}>
                     {i > 0 && "-"}
@@ -178,7 +190,9 @@ export function OpponentPreview({
                     />
                   </span>
                 ))}{" "}
-                <small className="font-body text-[8px] text-muted">W–L–D</small>
+                <small className="font-body text-[0.5rem] text-muted">
+                  W–L–D
+                </small>
               </p>
             </div>
           </div>
@@ -189,13 +203,13 @@ export function OpponentPreview({
               ["REACH", reachText(profile.reachCm)],
             ].map(([label, value]) => (
               <div key={label} className="flex flex-col gap-[7px]">
-                <dt className="text-[8px] text-muted">
+                <dt className="text-[0.5rem] text-muted">
                   <MotionText
                     field={`label-${String(label).toLowerCase()}`}
                     text={String(label)}
                   />
                 </dt>
-                <dd className="font-display text-[17px] leading-none">
+                <dd className="font-display text-[1.0625rem] leading-none">
                   <MotionText
                     field={String(label).toLowerCase()}
                     text={String(value ?? "—")}
@@ -206,7 +220,10 @@ export function OpponentPreview({
           </dl>
         </>
       ) : (
-        <p role="status" className="py-5 text-sm text-muted">
+        <p
+          role={error ? "alert" : undefined}
+          className="py-5 text-sm text-muted"
+        >
           {error ? en.previewError : en.loading}
         </p>
       )}
@@ -223,7 +240,7 @@ export function OpponentPreview({
       )}
       <a
         href={detailUrl(divisionId, anchor.id)}
-        className="mt-[13px] flex justify-between text-[10px] tracking-[1px] uppercase hover:text-accent"
+        className="mt-[13px] flex justify-between text-[0.625rem] tracking-[1px] uppercase hover:text-accent"
         onClick={(e) => {
           if (normalClick(e)) {
             e.preventDefault();

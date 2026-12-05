@@ -108,7 +108,7 @@ export function observe(recorder: Recorder) {
           fail();
         }
       });
-      observer.observe({ type: "long-animation-frame" });
+      observer.observe({ type: "long-animation-frame", buffered: true });
     }
   } catch {
     recorder.losses.failures++;

@@ -19,8 +19,16 @@ export class FighterStore {
     private data: RankingsData,
     private initial: FighterBundle | null,
     private request: typeof fetch = (input, init) => fetch(input, init),
-  ) {}
-  private async json(file: string, signal: AbortSignal, trace?: Context) {
+    initialFull = false,
+  ) {
+    if (initial && initialFull) this.bundles.set(initial.profile.id, initial);
+  }
+  private async json(
+    file: string,
+    signal: AbortSignal,
+    trace?: Context,
+    priority?: RequestPriority,
+  ) {
     const stage: Stage = file.startsWith("fighters/")
       ? "fighter"
       : file.startsWith("bouts/")
@@ -32,9 +40,10 @@ export class FighterStore {
             : "media";
     const end = trace?.span(stage, "miss");
     try {
+      const init: RequestInit = priority ? { signal, priority } : { signal };
       const response = await this.request(
         `/data/v1/${this.data.datasetVersion}/${file}`,
-        { signal },
+        init,
       );
       // A missing versioned bundle identifies a fighter outside this dataset.
       if (response.status === 404 && stage === "fighter")
@@ -53,6 +62,7 @@ export class FighterStore {
     signal: AbortSignal,
     full = true,
     trace?: Context,
+    priority?: RequestPriority,
   ): Promise<FighterBundle> {
     if (!idSchema.safeParse(id).success) throw new UnknownFighterError();
     const cached = this.bundles.get(id);
@@ -67,7 +77,7 @@ export class FighterStore {
       return this.initial;
     }
     const bundle = bundleSchema.parse(
-      await this.json(`fighters/${id}.json`, signal, trace),
+      await this.json(`fighters/${id}.json`, signal, trace, priority),
     );
     if (
       bundle.datasetVersion !== this.data.datasetVersion ||
@@ -81,14 +91,19 @@ export class FighterStore {
       this.bundles.delete(this.bundles.keys().next().value!);
     return bundle;
   }
-  async summary(bundle: FighterBundle, signal: AbortSignal, trace?: Context) {
+  async summary(
+    bundle: FighterBundle,
+    signal: AbortSignal,
+    trace?: Context,
+    priority?: RequestPriority,
+  ) {
     const ranked = this.data.fighters[bundle.profile.id];
     if (ranked) return ranked;
     if (bundle.media !== undefined) return fighterSummary(bundle, bundle.media);
     // Releases exported before embedded media use the shared manifest.
     if (!this.media) {
       const media = mediaSchema.parse(
-        await this.json("media.json", signal, trace),
+        await this.json("media.json", signal, trace, priority),
       );
       if (media.datasetVersion !== this.data.datasetVersion)
         throw new Error("Media version mismatch.");

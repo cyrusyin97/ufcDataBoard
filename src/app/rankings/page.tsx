@@ -23,8 +23,10 @@ export default async function RankingsPage({
       initialRoute={route}
       initialBundle={
         route.view === "rankings"
-          ? readInitialFighter(data.datasetVersion, route.fighterId)
-          : null
+          ? readInitialFighter(data.datasetVersion, route.fighterId, false)
+          : route.view === "history" && route.fighterId in data.fighters
+            ? readInitialFighter(data.datasetVersion, route.fighterId, true)
+            : null
       }
     />
   );

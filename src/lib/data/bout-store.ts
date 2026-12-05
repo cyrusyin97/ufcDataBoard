@@ -23,7 +23,12 @@ export class BoutStore {
     private request: typeof fetch = (input, init) => fetch(input, init),
     private sourceHash?: string,
   ) {}
-  private async json(file: string, signal: AbortSignal, trace?: Context) {
+  private async json(
+    file: string,
+    signal: AbortSignal,
+    trace?: Context,
+    priority?: RequestPriority,
+  ) {
     const stage: Stage = file.startsWith("fighters/")
       ? "fighter"
       : file.startsWith("bouts/")
@@ -35,9 +40,11 @@ export class BoutStore {
             : "media";
     const end = trace?.span(stage, "miss");
     try {
-      const response = await this.request(`/data/v1/${this.version}/${file}`, {
-        signal,
-      });
+      const init: RequestInit = priority ? { signal, priority } : { signal };
+      const response = await this.request(
+        `/data/v1/${this.version}/${file}`,
+        init,
+      );
       if (!response.ok)
         throw new BoutRequestError(
           response.status === 404 ? "unknown" : "request",
@@ -56,6 +63,7 @@ export class BoutStore {
     round: number | "all" | "invalid",
     signal: AbortSignal,
     trace?: Context,
+    priority?: RequestPriority,
   ): Promise<BoutData> {
     if (!this.enabled) throw new BoutRequestError("unsupported");
     if (!idSchema.safeParse(id).success) throw new BoutRequestError("unknown");
@@ -63,7 +71,7 @@ export class BoutStore {
     if (data) trace?.span("bout", "hit")?.();
     if (!data) {
       const bout = boutBundleSchema.parse(
-        await this.json(`bouts/${id}.json`, signal, trace),
+        await this.json(`bouts/${id}.json`, signal, trace, priority),
       );
       if (bout.id !== id || bout.datasetVersion !== this.version)
         throw new Error("Bout identity mismatch");
@@ -76,6 +84,7 @@ export class BoutStore {
                   `bout-references/${bout.referenceId}.json`,
                   signal,
                   trace,
+                  priority,
                 ),
               )
             : null;

@@ -17,24 +17,22 @@ async function decode(image: Variant, signal: AbortSignal, trace?: Context) {
   const end = trace?.span("decode", "miss");
   const element = new Image();
   element.src = image.url;
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  let abort = () => {};
-  let timedOut = false;
+  const deadline = AbortSignal.timeout(1500);
+  const combined = AbortSignal.any([signal, deadline]);
+  let onAbort = () => {};
   try {
     const ready = await Promise.race([
       element.decode().then(
         () => true,
         () => false,
       ),
-      new Promise<boolean>((resolve) => {
-        timeout = setTimeout(() => {
-          timedOut = true;
-          resolve(false);
-        }, 1500);
-      }),
-      new Promise<never>((_, reject) => {
-        abort = () => reject(signal.reason);
-        signal.addEventListener("abort", abort, { once: true });
+      new Promise<boolean>((resolve, reject) => {
+        onAbort = () => {
+          if (signal.aborted) reject(signal.reason);
+          else resolve(false);
+        };
+        if (combined.aborted) onAbort();
+        else combined.addEventListener("abort", onAbort, { once: true });
       }),
     ]);
     signal.throwIfAborted();
@@ -45,15 +43,14 @@ async function decode(image: Variant, signal: AbortSignal, trace?: Context) {
     }
     end?.(
       ready ? "completed" : "error",
-      ready ? undefined : timedOut ? "timeout" : "decode-failed",
+      ready ? undefined : deadline.aborted ? "timeout" : "decode-failed",
     );
     return ready;
   } catch (error) {
     end?.(signal.aborted ? "cancelled" : "error");
     throw error;
   } finally {
-    clearTimeout(timeout);
-    signal.removeEventListener("abort", abort);
+    combined.removeEventListener("abort", onAbort);
   }
 }
 export async function prepareFighter(
@@ -64,18 +61,21 @@ export async function prepareFighter(
 ) {
   signal.throwIfAborted();
   const fonts = trace?.span("fonts");
-  let fontTimeout: ReturnType<typeof setTimeout> | undefined;
-  let fontAbort = () => {};
+  const deadline = AbortSignal.timeout(1500);
+  const combined = AbortSignal.any([signal, deadline]);
+  let onAbort = () => {};
   try {
     await Promise.race([
       document.fonts.ready,
       new Promise<never>((_, reject) => {
-        fontTimeout = setTimeout(
-          () => reject(new Error("Fonts are not ready. Retry preparation.")),
-          1500,
-        );
-        fontAbort = () => reject(signal.reason);
-        signal.addEventListener("abort", fontAbort, { once: true });
+        onAbort = () =>
+          reject(
+            signal.aborted
+              ? signal.reason
+              : new Error("Fonts are not ready. Retry preparation."),
+          );
+        if (combined.aborted) onAbort();
+        else combined.addEventListener("abort", onAbort, { once: true });
       }),
     ]);
     fonts?.();
@@ -83,8 +83,7 @@ export async function prepareFighter(
     fonts?.(signal.aborted ? "cancelled" : "error");
     throw error;
   } finally {
-    clearTimeout(fontTimeout);
-    signal.removeEventListener("abort", fontAbort);
+    combined.removeEventListener("abort", onAbort);
   }
   signal.throwIfAborted();
   const fighter = detail ? historyFigure(summary) : summary;

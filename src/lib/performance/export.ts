@@ -9,7 +9,7 @@ export function distribution(values: number[]) {
       above33: 0,
       above50: 0,
     };
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = values.toSorted((a, b) => a - b);
   const percentile = (p: number) =>
     sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)];
   return {

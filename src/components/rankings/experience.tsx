@@ -172,128 +172,156 @@ export function FighterExperience({
         ?.querySelector<HTMLElement>("[role=listbox]")
         ?.focus({ preventScroll: true });
   }, [state.focus, route]);
+  useEffect(() => {
+    if (route.view === "bout" && state.boutData && fighter) {
+      document.title = `${state.boutData.bout.eventName ?? "Bout Study"} — ${fighter.name} | UFC Rankings`;
+    } else if (route.view === "history" && fighter) {
+      document.title = `${fighter.name} Fight History | UFC Rankings`;
+    } else {
+      document.title = `${division.label} Rankings | UFC Rankings`;
+    }
+  }, [route.view, division.label, fighter, state.boutData]);
   return (
-    <main
-      ref={root}
-      data-phase={state.phase}
-      className="group/experience mx-auto max-w-[1800px] overflow-x-clip px-12 [overflow-anchor:none] max-[1100px]:px-7 max-[900px]:px-[22px] max-[600px]:px-4"
-    >
-      <header className="flex h-[70px] items-center justify-between border-b border-line">
+    <div className="mx-auto max-w-[1800px] overflow-x-clip">
+      <header className="mx-12 flex min-h-[70px] items-center justify-between border-b border-line max-[1100px]:mx-7 max-[900px]:mx-[22px] max-[600px]:mx-4">
         <div className="flex items-center gap-[26px]">
-          <span className="font-display text-[42px] leading-none tracking-[-2px] italic">
+          <span className="font-display text-[2.625rem] leading-none tracking-[-2px] italic">
             UFC
           </span>
           <span className="h-5 w-px bg-[#555]" />
-          <span className="text-[13px] tracking-[2.4px] uppercase max-[600px]:text-[10px]">
+          <span className="text-[0.8125rem] tracking-[2.4px] uppercase max-[600px]:text-[0.625rem]">
             Rankings
           </span>
         </div>
-        <span className="text-[10px] tracking-[1.5px] text-muted max-[600px]:hidden">
+        <span className="text-[0.625rem] tracking-[1.5px] text-muted max-[600px]:hidden">
           THE OCTAGON / BY THE NUMBERS
         </span>
       </header>
-      <section
-        className="flex items-end justify-between py-[23px]"
-        aria-labelledby="division-heading"
+      <main
+        ref={root}
+        data-phase={state.phase}
+        className="group/experience px-12 [overflow-anchor:none] max-[1100px]:px-7 max-[900px]:px-[22px] max-[600px]:px-4"
       >
-        <div>
-          <p className="flex items-center gap-[9px] text-[10px] tracking-[1.6px] text-muted">
-            <span className="size-[5px] bg-accent" />
-            OFFICIAL UFC RANKINGS
+        <section
+          className="flex items-end justify-between py-[23px]"
+          aria-labelledby="division-heading"
+        >
+          <div>
+            <p className="flex items-center gap-[9px] text-[0.625rem] tracking-[1.6px] text-muted">
+              <span className="size-[5px] bg-accent" />
+              OFFICIAL UFC RANKINGS
+            </p>
+            <CategoryHeading division={division} />
+          </div>
+          <p className="flex items-center gap-3 pb-1 max-[600px]:hidden">
+            <strong className="font-display text-[2.875rem] leading-none font-normal">
+              {division.entries.length}
+            </strong>
+            <span className="text-[0.625rem] leading-[1.6] tracking-[1.2px] text-muted">
+              RANKED
+              <br />
+              ATHLETES
+            </span>
           </p>
-          <CategoryHeading division={division} />
-        </div>
-        <p className="flex items-center gap-3 pb-1 max-[600px]:hidden">
-          <strong className="font-display text-[46px] leading-none font-normal">
-            {division.entries.length}
-          </strong>
-          <span className="text-[10px] leading-[1.6] tracking-[1.2px] text-muted">
-            RANKED
-            <br />
-            ATHLETES
-          </span>
-        </p>
-      </section>
-      <div
-        data-region="experience"
-        className={`relative grid border-t border-line max-[900px]:grid-cols-2 max-[600px]:flex max-[600px]:flex-col ${detail ? `${route.view === "bout" ? "h-[840px]" : "h-[586px] [@media(min-width:1000px)_and_(max-height:850px)]:h-[554px]"} grid-rows-[minmax(0,1fr)] max-[900px]:grid-rows-none grid-cols-[minmax(220px,26%)_minmax(0,1fr)_minmax(210px,24%)] max-[1100px]:grid-cols-[minmax(220px,26%)_minmax(0,1fr)_minmax(210px,25%)] max-[900px]:h-auto` : "min-h-[520px] grid-cols-[minmax(325px,35%)_minmax(320px,1fr)_minmax(240px,24%)] max-[1100px]:grid-cols-[minmax(295px,34%)_minmax(265px,1fr)_minmax(210px,25%)]"}`}
-        aria-busy={pending || state.phase === "transitioning"}
-      >
-        {!detail && (
-          <section
-            aria-label="Ranking selector"
-            className="relative z-20 min-w-0 pt-[22px] pr-7 max-[1100px]:pr-[15px] max-[600px]:pr-0"
-          >
-            <CategoryDropdown
-              divisions={data.divisions}
-              active={division.id}
-              disabled={pending || state.phase === "transitioning"}
-              onChange={(id) => {
-                closePreview();
-                const target = resolveSelection(
-                  data.divisions,
-                  data.defaultDivisionId,
-                  id,
-                  null,
-                );
-                void navigate({
-                  view: "rankings",
-                  divisionId: target.division.id,
-                  fighterId: target.entry.fighterId,
-                });
-              }}
-            />
-            <RankingDial
-              division={division}
-              fighters={data.fighters}
-              selected={route.fighterId}
-              pendingSelection={
-                pending &&
-                state.target?.route.view === "rankings" &&
-                state.target.route.divisionId === division.id
-                  ? state.target.route.fighterId
-                  : null
-              }
-              onSelect={(id) => {
-                void navigate({
-                  view: "rankings",
-                  divisionId: division.id,
-                  fighterId: id,
-                });
-              }}
-            />
-          </section>
-        )}
-        {fighter && bundle ? (
-          <>
-            <FighterFigure
-              fighter={detail ? historyFigure(fighter) : fighter}
-              rank={entry?.rank ?? null}
-              weight={division.weightLb}
-              nickname={bundle.profile.nickname}
-              place={bundle.profile.placeOfBirth}
-              detail={detail}
-              onReturn={goHome}
-            />
-            {route.view === "bout" && state.boutData && (
-              <BoutAnalysis
-                data={state.boutData}
-                route={route}
-                onNavigate={(target) => {
+        </section>
+        <div
+          data-region="experience"
+          className={`relative grid border-t border-line max-[900px]:grid-cols-2 max-[600px]:flex max-[600px]:flex-col ${detail ? `${route.view === "bout" ? "h-[840px]" : "h-[586px] [@media(min-width:1000px)_and_(max-height:850px)]:h-[554px]"} grid-rows-[minmax(0,1fr)] max-[900px]:grid-rows-none grid-cols-[minmax(220px,26%)_minmax(0,1fr)_minmax(210px,24%)] max-[1100px]:grid-cols-[minmax(220px,26%)_minmax(0,1fr)_minmax(210px,25%)] max-[900px]:h-auto` : "min-h-[520px] grid-cols-[minmax(325px,35%)_minmax(320px,1fr)_minmax(240px,24%)] max-[1100px]:grid-cols-[minmax(295px,34%)_minmax(265px,1fr)_minmax(210px,25%)]"}`}
+          aria-busy={pending || state.phase === "transitioning"}
+        >
+          {!detail && (
+            <section
+              aria-label="Ranking selector"
+              className="relative z-20 min-w-0 pt-[22px] pr-7 max-[1100px]:pr-[15px] max-[600px]:pr-0"
+            >
+              <CategoryDropdown
+                divisions={data.divisions}
+                active={division.id}
+                disabled={pending || state.phase === "transitioning"}
+                onChange={(id) => {
                   closePreview();
-                  void navigate(target);
+                  const target = resolveSelection(
+                    data.divisions,
+                    data.defaultDivisionId,
+                    id,
+                    null,
+                  );
+                  void navigate({
+                    view: "rankings",
+                    divisionId: target.division.id,
+                    fighterId: target.entry.fighterId,
+                  });
                 }}
-                onReturn={returnHistory}
               />
-            )}
-            {route.view === "history" && (
-              <FightHistory
-                bundle={bundle}
+              <RankingDial
+                division={division}
+                fighters={data.fighters}
+                selected={route.fighterId}
+                pendingSelection={
+                  pending &&
+                  state.target?.route.view === "rankings" &&
+                  state.target.route.divisionId === division.id
+                    ? state.target.route.fighterId
+                    : null
+                }
+                onSelect={(id) => {
+                  void navigate({
+                    view: "rankings",
+                    divisionId: division.id,
+                    fighterId: id,
+                  });
+                }}
+              />
+            </section>
+          )}
+          {fighter && bundle ? (
+            <>
+              <FighterFigure
+                fighter={detail ? historyFigure(fighter) : fighter}
+                rank={entry?.rank ?? null}
+                weight={division.weightLb}
+                nickname={bundle.profile.nickname}
+                place={bundle.profile.placeOfBirth}
+                detail={detail}
+                onReturn={goHome}
+              />
+              {route.view === "bout" && state.boutData && (
+                <BoutAnalysis
+                  data={state.boutData}
+                  route={route}
+                  onNavigate={(target) => {
+                    closePreview();
+                    void navigate(target);
+                  }}
+                  onReturn={returnHistory}
+                />
+              )}
+              {route.view === "history" && (
+                <FightHistory
+                  bundle={bundle}
+                  divisionId={division.id}
+                  onNavigate={openOpponent}
+                  restoreBout={motion.historyRestore}
+                  onPreview={showPreview}
+                  onLeave={leavePreview}
+                  onBout={
+                    data.boutAnalysis
+                      ? (id) => {
+                          closePreview();
+                          void navigate({
+                            view: "bout",
+                            divisionId: division.id,
+                            fighterId: bundle.profile.id,
+                            boutId: id,
+                            round: "all",
+                          });
+                        }
+                      : undefined
+                  }
+                />
+              )}
+              <FighterProfile
                 divisionId={division.id}
-                onNavigate={openOpponent}
-                restoreBout={motion.historyRestore}
-                onPreview={showPreview}
-                onLeave={leavePreview}
                 onBout={
                   data.boutAnalysis
                     ? (id) => {
@@ -308,67 +336,106 @@ export function FighterExperience({
                       }
                     : undefined
                 }
+                bundle={bundle}
+                rank={entry?.rank ?? null}
+                asOf={division.snapshotAt}
+                historyHref={
+                  route.view === "bout"
+                    ? detailUrl(division.id, bundle.profile.id)
+                    : detail
+                      ? routeUrl(
+                          returnRoute(
+                            route,
+                            data.divisions,
+                            data.defaultDivisionId,
+                          ),
+                        )
+                      : detailUrl(division.id, bundle.profile.id)
+                }
+                historyOpen={route.view === "history"}
+                onHistory={
+                  route.view === "bout"
+                    ? returnHistory
+                    : detail
+                      ? goHome
+                      : () => openOpponent(bundle.profile.id)
+                }
               />
-            )}
-            <FighterProfile
-              divisionId={division.id}
-              onBout={
-                data.boutAnalysis
-                  ? (id) => {
-                      closePreview();
-                      void navigate({
-                        view: "bout",
-                        divisionId: division.id,
-                        fighterId: bundle.profile.id,
-                        boutId: id,
-                        round: "all",
-                      });
-                    }
-                  : undefined
-              }
-              bundle={bundle}
-              rank={entry?.rank ?? null}
-              asOf={division.snapshotAt}
-              historyHref={
-                route.view === "bout"
-                  ? detailUrl(division.id, bundle.profile.id)
-                  : detail
-                    ? routeUrl(
-                        returnRoute(
-                          route,
-                          data.divisions,
-                          data.defaultDivisionId,
-                        ),
-                      )
-                    : detailUrl(division.id, bundle.profile.id)
-              }
-              historyOpen={route.view === "history"}
-              onHistory={
-                route.view === "bout"
-                  ? returnHistory
-                  : detail
-                    ? goHome
-                    : () => openOpponent(bundle.profile.id)
-              }
-            />
-          </>
-        ) : (
-          <section className="col-span-full py-8" aria-label="Fighter loading">
-            <button
-              className="cursor-pointer text-xs uppercase hover:text-accent"
-              onClick={goHome}
+            </>
+          ) : (
+            <section
+              className="col-span-full py-8"
+              aria-label="Fighter loading"
             >
-              ← {en.returnRankings}
-            </button>
-            {!state.error && (
-              <p className="mt-8 text-sm text-muted">{en.loading}</p>
+              <button
+                className="cursor-pointer text-xs uppercase hover:text-accent"
+                onClick={goHome}
+              >
+                ← {en.returnRankings}
+              </button>
+              {!state.error && (
+                <p className="mt-8 text-sm text-muted">{en.loading}</p>
+              )}
+            </section>
+          )}
+        </div>
+        <div role="status" className="sr-only">
+          {!pending && fighter
+            ? `${fighter.name}, ${entry?.rank === 0 ? en.champion : entry ? `rank ${entry.rank}` : "fighter archive"}`
+            : state.error === "unknown"
+              ? en.unknownFighter
+              : ""}
+        </div>
+        {state.error && (
+          <div
+            role="alert"
+            aria-label="Fighter navigation error"
+            className="mb-4 flex flex-wrap items-center gap-4 border border-accent p-4 text-sm"
+          >
+            <span>
+              {state.error === "bout"
+                ? "Bout unavailable. Check the bout, participant, and round, or retry."
+                : state.error === "unknown"
+                  ? en.unknownFighter
+                  : en.loadError}
+            </span>
+            {state.target?.route.view === "bout" && (
+              <button
+                className="cursor-pointer underline"
+                onClick={returnHistory}
+              >
+                Fight history
+              </button>
             )}
-          </section>
+            {state.error !== "unknown" && (
+              <button className="cursor-pointer underline" onClick={retry}>
+                {en.retry}
+              </button>
+            )}
+            <button className="cursor-pointer underline" onClick={goHome}>
+              {en.returnRankings}
+            </button>
+          </div>
         )}
-      </div>
+        {preview && route.view === "history" && (
+          <OpponentPreview
+            key={preview.id}
+            anchor={preview}
+            triggerRef={previewTrigger}
+            store={store}
+            divisionId={division.id}
+            asOf={division.snapshotAt}
+            onNavigate={openOpponent}
+            onClose={closePreview}
+            onEnter={keepPreview}
+            onLeave={leavePreview}
+          />
+        )}
+        <PerformanceLauncher />
+      </main>
       <footer
         data-bout-fade="true"
-        className="flex min-h-12 items-center justify-between gap-3 border-t border-line text-[10px] tracking-[1.1px] text-[#aaa69f]"
+        className="mx-12 flex min-h-12 items-center justify-between gap-3 border-t border-line text-[0.625rem] tracking-[1.1px] text-[#aaa69f] max-[1100px]:mx-7 max-[900px]:mx-[22px] max-[600px]:mx-4"
       >
         <span>
           {en.snapshot} · {division.snapshotAt}
@@ -382,61 +449,6 @@ export function FighterExperience({
             : `${String(division.entries.findIndex((e) => e.fighterId === route.fighterId) + 1).padStart(2, "0")} / ${division.entries.length}`}
         </span>
       </footer>
-      <div role="status" className="sr-only">
-        {pending
-          ? en.loading
-          : fighter
-            ? `${fighter.name}, ${entry?.rank === 0 ? en.champion : entry ? `rank ${entry.rank}` : "fighter archive"}`
-            : state.error === "unknown"
-              ? en.unknownFighter
-              : ""}
-      </div>
-      {state.error && (
-        <div
-          role="alert"
-          aria-label="Fighter navigation error"
-          className="mb-4 flex flex-wrap items-center gap-4 border border-accent p-4 text-sm"
-        >
-          <span>
-            {state.error === "bout"
-              ? "Bout unavailable. Check the bout, participant, and round, or retry."
-              : state.error === "unknown"
-                ? en.unknownFighter
-                : en.loadError}
-          </span>
-          {state.target?.route.view === "bout" && (
-            <button
-              className="cursor-pointer underline"
-              onClick={returnHistory}
-            >
-              Fight history
-            </button>
-          )}
-          {state.error !== "unknown" && (
-            <button className="cursor-pointer underline" onClick={retry}>
-              {en.retry}
-            </button>
-          )}
-          <button className="cursor-pointer underline" onClick={goHome}>
-            {en.returnRankings}
-          </button>
-        </div>
-      )}
-      {preview && route.view === "history" && (
-        <OpponentPreview
-          key={preview.id}
-          anchor={preview}
-          triggerRef={previewTrigger}
-          store={store}
-          divisionId={division.id}
-          asOf={division.snapshotAt}
-          onNavigate={openOpponent}
-          onClose={closePreview}
-          onEnter={keepPreview}
-          onLeave={leavePreview}
-        />
-      )}
-      <PerformanceLauncher />
-    </main>
+    </div>
   );
 }

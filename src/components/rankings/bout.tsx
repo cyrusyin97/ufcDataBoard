@@ -7,6 +7,7 @@ import type { BoutMetric } from "@/lib/domain/bout-contracts";
 import type { BoutViewData } from "./use-experience";
 import { FighterImage } from "./media";
 const colors = ["#e83c39", "#7eabc4"];
+const textColors = ["#f05652", "#7eabc4"];
 const metricNames: Record<BoutMetric, string> = {
   distance_landed: "Distance landed",
   distance_attempted: "Distance attempted",
@@ -38,7 +39,7 @@ export function BoutAnalysis({
   onReturn: () => void;
 }) {
   const { bout, reference } = data;
-  const participants = [...data.participants].sort(
+  const participants = data.participants.toSorted(
     (a, b) =>
       a.bundle.profile.displayName.localeCompare(
         b.bundle.profile.displayName,
@@ -76,26 +77,27 @@ export function BoutAnalysis({
     <section
       aria-label="Bout analysis"
       data-bout-id={bout.id}
-      className="relative z-10 my-[27px] mr-6 ml-[18px] flex min-h-0 min-w-0 flex-col border border-[#363636] bg-[#19191a] max-[1100px]:mr-5 max-[1100px]:ml-[10px] max-[900px]:mx-0 max-[900px]:max-h-[740px] max-[600px]:my-0 max-[600px]:max-h-none"
+      className="relative z-10 my-[27px] mr-6 ml-[18px] flex min-h-0 min-w-0 flex-col border border-card-border bg-surface max-[1100px]:mr-5 max-[1100px]:ml-[10px] max-[900px]:mx-0 max-[900px]:max-h-[740px] max-[600px]:my-0 max-[600px]:max-h-none"
     >
-      <div className="sticky top-0 z-20 shrink-0 bg-[#19191a] px-6 pt-6 pb-5 max-[1100px]:px-4 max-[1100px]:pt-4">
+      <div className="sticky top-0 z-20 shrink-0 bg-surface px-6 pt-5 pb-4 max-[1100px]:px-4 max-[1100px]:pt-3">
         <button
           data-bout-fade="true"
           onClick={onReturn}
-          className="cursor-pointer text-[10px] tracking-[1px] text-muted hover:text-accent"
+          className="inline-flex min-h-6 cursor-pointer items-center text-[0.625rem] tracking-[1px] text-muted hover:text-accent-text"
         >
           ← FIGHT HISTORY
         </button>
       </div>
       <div
+        role="region"
         data-bout-scroll="true"
-        className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 [scrollbar-color:#595451_transparent] [scrollbar-width:thin] max-[1100px]:px-4"
+        className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 [scrollbar-color:#736e6a_transparent] max-[1100px]:px-4"
         tabIndex={0}
         aria-label="Bout content"
       >
         <div
           data-bout-fade="true"
-          className="flex justify-between gap-3 text-[10px] tracking-[1.2px] text-muted"
+          className="flex justify-between gap-3 text-[0.625rem] tracking-[1.2px] text-muted"
         >
           <span>BOUT STUDY</span>
           <time dateTime={bout.eventDate ?? undefined}>
@@ -106,7 +108,7 @@ export function BoutAnalysis({
           id="bout-heading"
           data-bout-title={bout.id}
           tabIndex={-1}
-          className="mt-3 font-display text-[30px] leading-none uppercase"
+          className="mt-3 font-display text-[1.875rem] leading-none uppercase text-balance"
         >
           <BoutTitleText
             id={bout.id}
@@ -114,7 +116,7 @@ export function BoutAnalysis({
           />
         </h3>
         <div data-bout-fade="true">
-          <p className="mt-2 text-[11px] text-muted">
+          <p className="mt-2 text-[0.6875rem] text-muted">
             {bout.boutType ?? "Division unavailable"}
           </p>
           <div className="my-5 flex items-center justify-between gap-2">
@@ -138,17 +140,19 @@ export function BoutAnalysis({
                   <FighterImage
                     key={p.bundle.profile.id}
                     image={p.summary.headshotFallback}
+                    variants={p.summary.headshotVariants}
+                    sizes="100px"
                     name={names[i]}
                     className="h-full w-full object-cover object-center"
                   />
                 </span>
                 <span className="min-w-0">
-                  <strong className="block font-display text-[22px] leading-none uppercase">
+                  <strong className="block font-display text-[1.375rem] leading-none uppercase">
                     {names[i].split(" ").at(-1)}
                   </strong>
                   <span
-                    className="mt-2 block text-[9px] uppercase"
-                    style={{ color: colors[i] }}
+                    className="mt-2 block text-[0.5625rem] uppercase"
+                    style={{ color: textColors[i] }}
                   >
                     {names[i].split(" ").slice(0, -1).join(" ")}
                   </span>
@@ -156,7 +160,7 @@ export function BoutAnalysis({
               </button>
             ))}
           </div>
-          <p className="border-y border-line py-3 text-[10px] text-muted">
+          <p className="border-y border-line py-3 text-[0.625rem] text-muted">
             {winner >= 0
               ? `${names[winner]} wins`
               : bout.outcomes.includes("D")
@@ -180,7 +184,7 @@ export function BoutAnalysis({
                     round: p.round === 0 ? "all" : p.round,
                   })
                 }
-                className={`min-w-9 flex-1 cursor-pointer border px-2 py-2 text-[10px] ${p.round === period.round ? "border-cream bg-cream text-[#111112]" : "border-line hover:border-muted"}`}
+                className={`min-w-9 flex-1 cursor-pointer border px-2 py-2 text-[0.625rem] ${p.round === period.round ? "border-cream bg-cream text-[#111112]" : "border-[#68645e] hover:border-muted"}`}
               >
                 {p.round === 0 ? "ALL" : `R${p.round}`}
               </button>
@@ -195,10 +199,10 @@ export function BoutAnalysis({
               ] as const
             ).map(([label, key]) => (
               <div className="text-center" key={key}>
-                <span className="block text-[9px] tracking-[.6px] text-muted">
+                <span className="block text-[0.5625rem] tracking-[.6px] text-muted">
                   {label}
                 </span>
-                <p className="mt-2 font-display text-[25px]">
+                <p className="mt-2 font-display text-[1.5625rem]">
                   {period.participants.map((p, i) => (
                     <span key={i}>
                       {i === 1 && <span className="mx-2 text-muted">/</span>}
@@ -221,12 +225,12 @@ export function BoutAnalysis({
           )}
           <div className="mt-5 flex justify-between">
             <h4 className="font-display text-lg">BOUT SIGNATURE</h4>
-            <span className="text-[9px] text-muted">
+            <span className="text-[0.5625rem] text-muted">
               {period.round === 0 ? "ALL ROUNDS" : `ROUND ${period.round}`} ·
               0–100
             </span>
           </div>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[9px] uppercase">
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.5625rem] uppercase">
             {names.map((n, i) => (
               <span key={n}>
                 <i
@@ -261,7 +265,7 @@ export function BoutAnalysis({
             </p>
           )}
           <div
-            className="min-h-9 text-[10px] leading-relaxed text-muted"
+            className="min-h-9 text-[0.625rem] leading-relaxed text-muted"
             aria-live="polite"
             data-radar-inspection="true"
           >
@@ -313,8 +317,8 @@ export function BoutAnalysis({
               </p>
             )}
           </div>
-          <details className="mt-2 border-t border-line pt-3 text-[11px] text-muted">
-            <summary className="cursor-pointer text-[10px]">
+          <details className="mt-2 border-t border-line pt-3 text-[0.6875rem] text-muted">
+            <summary className="cursor-pointer text-[0.625rem]">
               How to read this chart
             </summary>
             <p className="mt-4 leading-relaxed">
@@ -349,46 +353,62 @@ export function BoutAnalysis({
                       <span>{axis.axis}</span>
                       <span>{number(axis.total)} / 100</span>
                     </p>
-                    <table
-                      className="mt-2 w-full table-fixed text-[9px]"
-                      aria-label={`${names[i]} ${axis.axis} score breakdown`}
-                    >
-                      <thead>
-                        <tr className="text-left text-muted">
-                          <th className="w-[40%] py-2 font-normal">
-                            COMPONENT
-                          </th>
-                          <th className="font-normal">RAW</th>
-                          <th className="font-normal">NORM.</th>
-                          <th className="font-normal">WEIGHT</th>
-                          <th className="text-right font-normal">POINTS</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {axis.components.map((c) => (
-                          <tr key={c.metric}>
-                            <th className="py-1 pr-2 text-left font-normal">
-                              {axis.axis === "tank" && c.metric === "kd"
-                                ? "Times knocked down"
-                                : axis.axis === "tank" &&
-                                    c.metric === "sig_landed"
-                                  ? "Significant absorbed"
-                                  : metricNames[c.metric]}
+                    <div className="overflow-x-auto">
+                      <table className="mt-2 w-full table-fixed text-[0.5625rem]">
+                        <caption className="sr-only">
+                          {`${names[i]} ${axis.axis} score breakdown`}
+                        </caption>
+                        <thead>
+                          <tr className="text-left text-muted">
+                            <th
+                              scope="col"
+                              className="w-[40%] py-2 font-normal"
+                            >
+                              COMPONENT
                             </th>
-                            <td>
-                              {c.metric === "ctrl_seconds"
-                                ? time(c.raw)
-                                : (c.raw ?? "—")}
-                            </td>
-                            <td>{number(c.normalized)}</td>
-                            <td>{c.weight * 100}%</td>
-                            <td className="text-right">
-                              {number(c.contribution)}
-                            </td>
+                            <th scope="col" className="font-normal">
+                              RAW
+                            </th>
+                            <th scope="col" className="font-normal">
+                              NORM.
+                            </th>
+                            <th scope="col" className="font-normal">
+                              WEIGHT
+                            </th>
+                            <th scope="col" className="text-right font-normal">
+                              POINTS
+                            </th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {axis.components.map((c) => (
+                            <tr key={c.metric}>
+                              <th
+                                scope="row"
+                                className="py-1 pr-2 text-left font-normal"
+                              >
+                                {axis.axis === "tank" && c.metric === "kd"
+                                  ? "Times knocked down"
+                                  : axis.axis === "tank" &&
+                                      c.metric === "sig_landed"
+                                    ? "Significant absorbed"
+                                    : metricNames[c.metric]}
+                              </th>
+                              <td>
+                                {c.metric === "ctrl_seconds"
+                                  ? time(c.raw)
+                                  : (c.raw ?? "—")}
+                              </td>
+                              <td>{number(c.normalized)}</td>
+                              <td>{c.weight * 100}%</td>
+                              <td className="text-right">
+                                {number(c.contribution)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -403,7 +423,7 @@ export function BoutAnalysis({
               href={bout.sourceUrl}
               target="_blank"
               rel="noreferrer"
-              className="mt-4 block text-[9px] tracking-[1px] text-muted hover:text-accent"
+              className="mt-4 block text-[0.5625rem] tracking-[1px] text-muted hover:text-accent"
             >
               BOUT DATA: UFCSTATS ↗
             </a>

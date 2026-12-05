@@ -17,6 +17,7 @@ import { sameRoute, type ExperienceRoute } from "@/lib/domain/routes";
 import { IntentPreloader } from "@/lib/data/intent-preloader";
 import { parseRoute, routeUrl } from "@/lib/domain/routes";
 import { FighterStore, UnknownFighterError } from "@/lib/data/fighter-store";
+import { historyFigure } from "@/lib/data/summary";
 import {
   BoutStore,
   BoutRequestError,
@@ -105,13 +106,26 @@ export function useExperience(
   );
   const [motion] = useState(() => new MotionController());
   const [preloader] = useState(() => new IntentPreloader());
-  const [store] = useState(() => new FighterStore(data, initialBundle));
+  const [initialFullHistory] = useState(
+    () => initialRoute.view === "history" && !!initialBundle,
+  );
+  const [store] = useState(
+    () => new FighterStore(data, initialBundle, undefined, initialFullHistory),
+  );
   const [state, dispatch] = useReducer(reducer, {
     route: initialRoute,
     bundle: initialBundle,
     boutData: null,
-    fighter: initialBundle ? data.fighters[initialBundle.profile.id] : null,
-    phase: initialBundle ? "rankings" : "preparing",
+    fighter: initialBundle
+      ? initialFullHistory
+        ? historyFigure(data.fighters[initialBundle.profile.id])
+        : data.fighters[initialBundle.profile.id]
+      : null,
+    phase: initialBundle
+      ? initialFullHistory
+        ? "history"
+        : "rankings"
+      : "preparing",
     error: null,
     target: null,
     generation: 0,
@@ -254,10 +268,14 @@ export function useExperience(
                   return { ...data, participants };
                 })
             : Promise.resolve(null);
-        const [boutData, { bundle, fighter }] = await Promise.all([
+        const [boutResult, selectedResult] = await Promise.allSettled([
           boutReady,
           selectedReady,
         ]);
+        if (boutResult.status === "rejected") throw boutResult.reason;
+        if (selectedResult.status === "rejected") throw selectedResult.reason;
+        const boutData = boutResult.value;
+        const { bundle, fighter } = selectedResult.value;
         preparation?.();
         const departure = trace?.span("departure");
         if (generation !== r.generation || controller.signal.aborted) return;
@@ -348,7 +366,11 @@ export function useExperience(
     );
     routeController.current = controller;
     const route = controller.initialize();
-    if (route.view !== "rankings") void navigate(route, false);
+    if (
+      route.view !== "rankings" &&
+      !(route.view === "history" && initialFullHistory)
+    )
+      void navigate(route, false);
     const pop = () => {
       const route = controller.traverse();
       if (route) {
@@ -366,7 +388,7 @@ export function useExperience(
       requests.generation++;
       routeController.current = null;
     };
-  }, [data, cancel, navigate, motion]);
+  }, [data, cancel, navigate, motion, initialFullHistory]);
   useEffect(() => {
     const root = document.querySelector("main");
     if (!root) return;
@@ -408,15 +430,33 @@ export function useExperience(
         () =>
           preloader.start(routeUrl(target), async (signal) => {
             const fighterReady = async (id: string, portrait: boolean) => {
-              const bundle = await store.load(id, signal);
-              const summary = await store.summary(bundle, signal);
+              const bundle = await store.load(
+                id,
+                signal,
+                true,
+                undefined,
+                "low",
+              );
+              const summary = await store.summary(
+                bundle,
+                signal,
+                undefined,
+                "low",
+              );
               if (portrait) await prepareFighter(summary, true, signal);
             };
             await Promise.all([
               fighterReady(target.fighterId, true),
               target.view === "bout"
                 ? boutStore
-                    .load(target.boutId, target.fighterId, target.round, signal)
+                    .load(
+                      target.boutId,
+                      target.fighterId,
+                      target.round,
+                      signal,
+                      undefined,
+                      "low",
+                    )
                     .then((result) =>
                       Promise.all(
                         result.bout.fighterIds

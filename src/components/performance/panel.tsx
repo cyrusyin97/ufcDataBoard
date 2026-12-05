@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PerformanceSnapshot } from "@/lib/performance/client";
 const number = (value: number | null | undefined, suffix = "") =>
   value == null ? "N/A" : `${value.toFixed(1)}${suffix}`;
@@ -8,6 +8,7 @@ export default function PerformancePanel({ onClose }: { onClose(): void }) {
   const [history, setHistory] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
+  const [moveStatus, setMoveStatus] = useState("");
   const alive = useRef(false);
   const close = useRef<HTMLButtonElement>(null);
   const sample = () => {
@@ -56,6 +57,14 @@ export default function PerformancePanel({ onClose }: { onClose(): void }) {
   const live = snapshot?.live;
   const running = snapshot?.status.enabled;
   const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!el || typeof el.showPopover !== "function") return;
+    if (!el.matches(":popover-open")) el.showPopover();
+    return () => {
+      if (el.matches(":popover-open")) el.hidePopover();
+    };
+  }, []);
   const drag = useRef<{
     id: number;
     x: number;
@@ -64,7 +73,21 @@ export default function PerformancePanel({ onClose }: { onClose(): void }) {
     top: number;
     width: number;
     height: number;
+    dx: number;
+    dy: number;
   } | null>(null);
+  const commitDrag = () => {
+    const d = drag.current,
+      el = panel.current;
+    drag.current = null;
+    if (!d || !el) return;
+    el.style.transform = "";
+    if (d.dx || d.dy) {
+      el.style.left = `${d.left + d.dx}px`;
+      el.style.top = `${d.top + d.dy}px`;
+      el.style.right = "auto";
+    }
+  };
   useEffect(() => {
     const clamp = () => {
       const el = panel.current;
@@ -86,9 +109,10 @@ export default function PerformancePanel({ onClose }: { onClose(): void }) {
   return (
     <aside
       ref={panel}
+      popover="manual"
       data-performance-ui
       aria-label="Stats for nerds"
-      className="fixed top-4 right-4 z-[100] max-h-[calc(100dvh-32px)] w-[280px] max-w-[calc(100vw-32px)] overflow-y-auto border border-line bg-[#19191a]/75 p-3 text-[10px] leading-relaxed text-[#eeeae2] shadow-2xl"
+      className="floating-popover fixed top-4 right-4 max-h-[calc(100dvh-32px)] w-[280px] max-w-[calc(100vw-32px)] overflow-y-auto border border-line bg-surface/75 p-3 text-[0.625rem] leading-relaxed text-cream shadow-2xl"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
@@ -115,6 +139,8 @@ export default function PerformancePanel({ onClose }: { onClose(): void }) {
             top: box.top,
             width: box.width,
             height: box.height,
+            dx: 0,
+            dy: 0,
           };
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
@@ -122,21 +148,25 @@ export default function PerformancePanel({ onClose }: { onClose(): void }) {
           const d = drag.current,
             el = panel.current;
           if (!d || d.id !== event.pointerId || !el) return;
-          el.style.left = `${Math.max(8, Math.min(d.left + event.clientX - d.x, innerWidth - d.width - 8))}px`;
-          el.style.top = `${Math.max(8, Math.min(d.top + event.clientY - d.y, innerHeight - d.height - 8))}px`;
-          el.style.right = "auto";
+          const nextLeft = Math.max(
+            8,
+            Math.min(d.left + event.clientX - d.x, innerWidth - d.width - 8),
+          );
+          const nextTop = Math.max(
+            8,
+            Math.min(d.top + event.clientY - d.y, innerHeight - d.height - 8),
+          );
+          d.dx = nextLeft - d.left;
+          d.dy = nextTop - d.top;
+          el.style.transform = `translate3d(${d.dx}px, ${d.dy}px, 0)`;
         }}
         onPointerUp={(event) => {
-          drag.current = null;
+          commitDrag();
           if (event.currentTarget.hasPointerCapture(event.pointerId))
             event.currentTarget.releasePointerCapture(event.pointerId);
         }}
-        onPointerCancel={() => {
-          drag.current = null;
-        }}
-        onLostPointerCapture={() => {
-          drag.current = null;
-        }}
+        onPointerCancel={commitDrag}
+        onLostPointerCapture={commitDrag}
         onKeyDown={(event) => {
           if (
             event.target !== event.currentTarget ||
@@ -151,19 +181,25 @@ export default function PerformancePanel({ onClose }: { onClose(): void }) {
           el.style.left = `${Math.max(8, Math.min(box.left + (event.key === "ArrowLeft" ? -10 : event.key === "ArrowRight" ? 10 : 0), innerWidth - box.width - 8))}px`;
           el.style.top = `${Math.max(8, Math.min(box.top + (event.key === "ArrowUp" ? -10 : event.key === "ArrowDown" ? 10 : 0), innerHeight - box.height - 8))}px`;
           el.style.right = "auto";
+          setMoveStatus(
+            `Moved diagnostics ${event.key.replace("Arrow", "").toLowerCase()}`,
+          );
         }}
       >
         <h2 className="font-display text-base uppercase">Stats for nerds</h2>
         <button
           ref={close}
-          className="cursor-pointer px-2 text-sm text-muted hover:text-white"
+          className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center text-sm text-muted hover:text-white"
           aria-label="Close diagnostics"
           onClick={onClose}
         >
           ×
         </button>
       </div>
-      <p className="mb-2 text-[9px] tracking-wider uppercase">
+      <div role="status" aria-live="polite" className="sr-only">
+        {moveStatus}
+      </div>
+      <p className="mb-2 text-[0.5625rem] tracking-wider uppercase">
         {busy
           ? "Starting"
           : running
@@ -207,12 +243,12 @@ export default function PerformancePanel({ onClose }: { onClose(): void }) {
           strokeWidth="1"
         />
       </svg>
-      <p className="text-[9px] text-muted">
+      <p className="text-[0.5625rem] text-muted">
         Frame callback estimate, not GPU FPS. Long tasks include browser work,
         not just JavaScript. Unsupported metrics show N/A.
       </p>
       {error && (
-        <p className="mt-2 text-[#e83c39]" role="alert">
+        <p className="mt-2 text-accent-text" role="alert">
           {error}
         </p>
       )}
