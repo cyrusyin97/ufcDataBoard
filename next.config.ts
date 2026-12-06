@@ -44,9 +44,8 @@ const config: NextConfig = {
           {
             key: "Content-Security-Policy",
             value:
-              "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
+              "frame-ancestors 'self' https://cyrusyin.dev https://www.cyrusyin.dev http://127.0.0.1:5180 http://localhost:5180 http://127.0.0.1:5181 http://localhost:5181; object-src 'none'; base-uri 'none'; form-action 'self'",
           },
-          { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           {
             key: "Referrer-Policy",
