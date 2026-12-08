@@ -340,11 +340,20 @@ def _mmss_to_seconds(text: str) -> int | None:
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
 
 
+def _is_per_round_table(table) -> bool:
+    """Detect per-round stat tables whether 'Round N' headers sit in thead or tbody."""
+    return any(
+        _text(cell).startswith("Round")
+        for cell in table.select("th, td[colspan]")
+    )
+
+
 def _classify_stat_tables(soup: BeautifulSoup) -> dict:
     """Map the fight-details tables by their thead signature.
 
     Totals tables lead with 'Fighter, KD, ...'; significant-strike tables with
-    'Fighter, Sig. str...'. Per-round variants append 'Round N' header cells.
+    'Fighter, Sig. str...'. Per-round variants include 'Round N' header cells
+    (in thead or tbody) and follow their corresponding fight-totals table.
     Old fights may lack some or all tables — missing ones map to None.
     """
     out = {"totals": None, "totals_rounds": None, "sig": None, "sig_rounds": None}
@@ -352,17 +361,39 @@ def _classify_stat_tables(soup: BeautifulSoup) -> dict:
         heads = [_text(th) for th in table.select("thead th")]
         if len(heads) < 2 or heads[0] != "Fighter":
             continue
-        per_round = any(h.startswith("Round") for h in heads)
+        per_round = _is_per_round_table(table)
         if heads[1] == "KD":
-            out["totals_rounds" if per_round else "totals"] = table
+            key = "totals_rounds" if (per_round or out["totals"] is not None) else "totals"
+            if out[key] is None:
+                out[key] = table
         elif heads[1].startswith("Sig"):
-            out["sig_rounds" if per_round else "sig"] = table
+            key = "sig_rounds" if (per_round or out["sig"] is not None) else "sig"
+            if out[key] is None:
+                out[key] = table
     return out
 
 
 def _cell_pairs(row) -> list[list[str]]:
     """A stats row's cells, each as [fighter_a_text, fighter_b_text]."""
     return [[_text(p) for p in td.select("p")] for td in row.select("td")]
+
+
+def _stat_rows(table, min_cols: int) -> list[list[list[str]]]:
+    """Extract only stat data rows, skipping round-divider or spacer rows in tbody."""
+    if not table:
+        return []
+    rows = []
+    for tr in table.select("tbody tr"):
+        cells = _cell_pairs(tr)
+        if len(cells) >= min_cols and any(len(c) >= 2 for c in cells):
+            rows.append(cells)
+    return rows
+
+
+def _cell(cells: list[list[str]], col: int, i: int) -> str:
+    if col >= len(cells) or i >= len(cells[col]):
+        return ""
+    return cells[col][i]
 
 
 def _fighter_stats(tcells: list, scells: list | None, i: int) -> dict:
@@ -372,22 +403,22 @@ def _fighter_stats(tcells: list, scells: list | None, i: int) -> dict:
     6 TD %, 7 sub att, 8 rev, 9 ctrl. Sig columns: 0 fighter, 1 sig str,
     2 sig %, 3 head, 4 body, 5 leg, 6 distance, 7 clinch, 8 ground.
     """
-    sig_l, sig_a = _of(tcells[2][i])
-    tot_l, tot_a = _of(tcells[4][i])
-    td_l, td_a = _of(tcells[5][i])
+    sig_l, sig_a = _of(_cell(tcells, 2, i))
+    tot_l, tot_a = _of(_cell(tcells, 4, i))
+    td_l, td_a = _of(_cell(tcells, 5, i))
     stats = {
-        "kd": _to_int(tcells[1][i]),
+        "kd": _to_int(_cell(tcells, 1, i)),
         "sig_landed": sig_l, "sig_attempted": sig_a,
         "total_landed": tot_l, "total_attempted": tot_a,
         "td_landed": td_l, "td_attempted": td_a,
-        "sub_att": _to_int(tcells[7][i]),
-        "reversals": _to_int(tcells[8][i]),
-        "ctrl_seconds": _mmss_to_seconds(tcells[9][i]),
+        "sub_att": _to_int(_cell(tcells, 7, i)),
+        "reversals": _to_int(_cell(tcells, 8, i)),
+        "ctrl_seconds": _mmss_to_seconds(_cell(tcells, 9, i)),
     }
     if scells:
         for key, idx in (("head", 3), ("body", 4), ("leg", 5),
                          ("distance", 6), ("clinch", 7), ("ground", 8)):
-            landed, attempted = _of(scells[idx][i])
+            landed, attempted = _of(_cell(scells, idx, i))
             stats[f"{key}_landed"] = landed
             stats[f"{key}_attempted"] = attempted
     return stats
@@ -439,15 +470,13 @@ def parse_fight_details(html: str, url: str = "") -> dict:
             )
 
     if tables["totals"]:
-        totals_rows = [_cell_pairs(r) for r in tables["totals"].select("tbody tr")]
-        sig_rows = ([_cell_pairs(r) for r in tables["sig"].select("tbody tr")]
-                    if tables["sig"] else [])
+        totals_rows = _stat_rows(tables["totals"], min_cols=10)
+        sig_rows = _stat_rows(tables["sig"], min_cols=9)
         if totals_rows:
             add_rows(totals_rows[0], sig_rows[0] if sig_rows else None, 0)
     if tables["totals_rounds"]:
-        totals_rows = [_cell_pairs(r) for r in tables["totals_rounds"].select("tbody tr")]
-        sig_rows = ([_cell_pairs(r) for r in tables["sig_rounds"].select("tbody tr")]
-                    if tables["sig_rounds"] else [])
+        totals_rows = _stat_rows(tables["totals_rounds"], min_cols=10)
+        sig_rows = _stat_rows(tables["sig_rounds"], min_cols=9)
         for round_no, tcells in enumerate(totals_rows, 1):
             scells = sig_rows[round_no - 1] if len(sig_rows) >= round_no else None
             add_rows(tcells, scells, round_no)

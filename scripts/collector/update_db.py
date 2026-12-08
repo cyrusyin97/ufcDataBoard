@@ -30,6 +30,7 @@ import re
 import sqlite3
 import sys
 import time
+import traceback
 from datetime import datetime
 
 from . import scrape_ufcstats as scraper
@@ -166,6 +167,7 @@ def reconcile(conn: sqlite3.Connection, session, listed_events: list[dict],
         except Exception as exc:  # noqa: BLE001 — keep going; retried next run
             summary["failures"].append((listed["name"], str(exc)))
             print(f"  FAILED {listed['name']}: {exc}", file=sys.stderr)
+            traceback.print_exc(file=sys.stderr)
             continue
         summary["ingested"] += 1
         summary["fighters"] += counts["fighters"]

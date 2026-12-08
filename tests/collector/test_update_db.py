@@ -13,6 +13,7 @@ from scripts.collector.scrape_ufcstats import (
     fetch,
     parse_event_listing,
     parse_event_page,
+    parse_fight_details,
     parse_fighter_profile,
 )
 
@@ -423,3 +424,110 @@ def test_ingest_event_rejects_profiles_with_no_matching_fights(tmp_path, monkeyp
         update_db.ingest_event(conn, session=None, listed=LISTED, delay=0)
     assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
     conn.close()
+
+
+def test_parse_fight_details_handles_tbody_round_headers():
+    html = """
+    <h2 class="b-content__title"><a href="/event-details/a1bf037613180253">UFC Fight Night: Adesanya vs. Kopylov</a></h2>
+    <div class="b-fight-details__person">
+      <i class="b-fight-details__person-status">W</i>
+      <a class="b-fight-details__person-link" href="/fighter-details/1338e2c7480bdf9e">Israel Adesanya</a>
+    </div>
+    <div class="b-fight-details__person">
+      <i class="b-fight-details__person-status">L</i>
+      <a class="b-fight-details__person-link" href="/fighter-details/9d83f6da776ff7d6">Roman Kopylov</a>
+    </div>
+    <i class="b-fight-details__fight-title">Middleweight Bout</i>
+    <i class="b-fight-details__text-item_first"><i class="b-fight-details__label">Method:</i> Decision - Unanimous</i>
+    <i class="b-fight-details__text-item"><i class="b-fight-details__label">Round:</i> 5</i>
+    <i class="b-fight-details__text-item"><i class="b-fight-details__label">Time:</i> 5:00</i>
+    <table>
+      <thead><tr>
+        <th>Fighter</th><th>KD</th><th>Sig. str.</th><th>Sig. str. %</th>
+        <th>Total str.</th><th>Td</th><th>Td %</th><th>Sub. att</th><th>Rev.</th><th>Ctrl</th>
+      </tr></thead>
+      <tbody>
+        <tr>
+          <td><p><a href="/fighter-details/1338e2c7480bdf9e">Israel Adesanya</a></p><p><a href="/fighter-details/9d83f6da776ff7d6">Roman Kopylov</a></p></td>
+          <td><p>0</p><p>0</p></td>
+          <td><p>114 of 202</p><p>76 of 159</p></td>
+          <td><p>56%</p><p>47%</p></td>
+          <td><p>120 of 210</p><p>89 of 176</p></td>
+          <td><p>0 of 0</p><p>5 of 6</p></td>
+          <td><p>---</p><p>83%</p></td>
+          <td><p>0</p><p>0</p></td>
+          <td><p>0</p><p>0</p></td>
+          <td><p>0:00</p><p>1:52</p></td>
+        </tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr>
+        <th>Fighter</th><th>KD</th><th>Sig. str.</th><th>Sig. str. %</th>
+        <th>Total str.</th><th>Td</th><th>Td %</th><th>Sub. att</th><th>Rev.</th><th>Ctrl</th>
+      </tr></thead>
+      <tbody>
+        <tr><th colspan="10">Round 1</th></tr>
+        <tr>
+          <td><p>Israel Adesanya</p><p>Roman Kopylov</p></td>
+          <td><p>0</p><p>0</p></td>
+          <td><p>20 of 40</p><p>15 of 30</p></td>
+          <td><p>50%</p><p>50%</p></td>
+          <td><p>22 of 42</p><p>18 of 34</p></td>
+          <td><p>0 of 0</p><p>1 of 1</p></td>
+          <td><p>---</p><p>100%</p></td>
+          <td><p>0</p><p>0</p></td>
+          <td><p>0</p><p>0</p></td>
+          <td><p>0:00</p><p>0:30</p></td>
+        </tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr>
+        <th>Fighter</th><th>Sig. str</th><th>Sig. str. %</th>
+        <th>Head</th><th>Body</th><th>Leg</th><th>Distance</th><th>Clinch</th><th>Ground</th>
+      </tr></thead>
+      <tbody>
+        <tr>
+          <td><p>Israel Adesanya</p><p>Roman Kopylov</p></td>
+          <td><p>114 of 202</p><p>76 of 159</p></td>
+          <td><p>56%</p><p>47%</p></td>
+          <td><p>40 of 110</p><p>47 of 113</p></td>
+          <td><p>31 of 41</p><p>23 of 37</p></td>
+          <td><p>43 of 51</p><p>6 of 9</p></td>
+          <td><p>111 of 199</p><p>64 of 144</p></td>
+          <td><p>3 of 3</p><p>7 of 8</p></td>
+          <td><p>0 of 0</p><p>5 of 7</p></td>
+        </tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr>
+        <th>Fighter</th><th>Sig. str</th><th>Sig. str. %</th>
+        <th>Head</th><th>Body</th><th>Leg</th><th>Distance</th><th>Clinch</th><th>Ground</th>
+      </tr></thead>
+      <tbody>
+        <tr><td colspan="9">Round 1</td></tr>
+        <tr>
+          <td><p>Israel Adesanya</p><p>Roman Kopylov</p></td>
+          <td><p>20 of 40</p><p>15 of 30</p></td>
+          <td><p>50%</p><p>50%</p></td>
+          <td><p>10 of 20</p><p>8 of 16</p></td>
+          <td><p>5 of 10</p><p>4 of 8</p></td>
+          <td><p>5 of 10</p><p>3 of 6</p></td>
+          <td><p>19 of 38</p><p>12 of 25</p></td>
+          <td><p>1 of 2</p><p>2 of 3</p></td>
+          <td><p>0 of 0</p><p>1 of 2</p></td>
+        </tr>
+      </tbody>
+    </table>
+    """
+    parsed = parse_fight_details(html, url="/fight-details/87d213d3fe0bfe05")
+    assert parsed["id"] == "87d213d3fe0bfe05"
+    assert parsed["url"] == f"{BASE}/fight-details/87d213d3fe0bfe05"
+    by_key = {(r["fighter_id"], r["round"]): r for r in parsed["round_stats"]}
+    assert by_key[("1338e2c7480bdf9e", 0)]["sig_landed"] == 114
+    assert by_key[("1338e2c7480bdf9e", 0)]["head_landed"] == 40
+    assert by_key[("9d83f6da776ff7d6", 0)]["ctrl_seconds"] == 112
+    assert by_key[("1338e2c7480bdf9e", 1)]["sig_landed"] == 20
+    assert by_key[("9d83f6da776ff7d6", 1)]["ground_landed"] == 1
