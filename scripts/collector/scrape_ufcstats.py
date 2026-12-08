@@ -48,6 +48,7 @@ TARGET_RE = re.compile(
 FIGHTER_ID_RE = re.compile(r"/fighter-details/([0-9a-f]+)")
 FIGHT_ID_RE = re.compile(r"/fight-details/([0-9a-f]+)")
 EVENT_ID_RE = re.compile(r"/event-details/([0-9a-f]+)")
+FIGHT_LINK_ATTRS = ("data-link", "data-href", "data-url")
 RECORD_RE = re.compile(r"(\d+)-(\d+)-(\d+)(?:\s*\((\d+)\s*NC\))?")
 OF_RE = re.compile(r"(\d+)\s+of\s+(\d+)")
 MMSS_RE = re.compile(r"^(\d+):(\d{2})$")
@@ -120,6 +121,19 @@ def _solve_challenge(js: str) -> tuple[str, int] | None:
 def _abs_url(url: str | None) -> str:
     raw = (url or "").strip()
     return urljoin(BASE, raw) if raw else ""
+
+
+def _row_fight_url(row) -> str:
+    """Extract a fight-details URL from a table row across attribute/link variants."""
+    for attr in FIGHT_LINK_ATTRS:
+        candidate = _abs_url(row.get(attr, ""))
+        if FIGHT_ID_RE.search(candidate):
+            return candidate
+    for a in row.select("a[href]"):
+        candidate = _abs_url(a.get("href", ""))
+        if FIGHT_ID_RE.search(candidate):
+            return candidate
+    return ""
 
 
 def fetch(session: requests.Session, url: str, max_retries: int = 2) -> str:
@@ -244,11 +258,14 @@ def parse_fight_history(soup: BeautifulSoup) -> list[dict]:
     """
     fights: list[dict] = []
     for row in soup.select("tr.b-fight-details__table-row"):
-        link = _abs_url(row.get("data-link", ""))
-        if "fight-details" not in link:
+        link = _row_fight_url(row)
+        if not link:
             continue
         cols = row.select("td.b-fight-details__table-col")
         if len(cols) < 10:
+            continue
+        result = _text(cols[0].select_one("p"))
+        if result.lower() == "next":
             continue
 
         def pair(i: int) -> list[str]:
@@ -261,7 +278,7 @@ def parse_fight_history(soup: BeautifulSoup) -> list[dict]:
         fights.append(
             {
                 "fight_url": link,
-                "result": _text(cols[0].select_one("p")),
+                "result": result,
                 "opponent": names[1] if len(names) > 1 else "",
                 "event": event[0] if event else "",
                 "date": event[1] if len(event) > 1 else "",
@@ -503,7 +520,7 @@ def parse_event_page(html: str, url: str = "") -> dict:
 
     bouts: list[dict] = []
     for row in soup.select("tr.b-fight-details__table-row"):
-        fight_url = _abs_url(row.get("data-link", ""))
+        fight_url = _row_fight_url(row)
         fight_match = FIGHT_ID_RE.search(fight_url)
         if not fight_match:
             continue

@@ -50,6 +50,19 @@ def validate(baseline, candidate):
         bad = conn.execute('SELECT id FROM fights GROUP BY id HAVING COUNT(*) != 2 OR COUNT(DISTINCT fighter_id) != 2 LIMIT 1').fetchone()
         if bad:
             raise ValueError('Candidate has incomplete fighter perspectives')
+        event_cols = {r[1] for r in conn.execute('PRAGMA table_info(events)')}
+        fight_cols = {r[1] for r in conn.execute('PRAGMA table_info(fights)')}
+        if 'status' in event_cols and 'event_id' in fight_cols:
+            empty_completed = conn.execute(
+                "SELECT e.id, e.name FROM events e "
+                "LEFT JOIN fights f ON f.event_id = e.id "
+                "WHERE e.status = 'completed' "
+                "GROUP BY e.id HAVING COUNT(f.id) = 0 LIMIT 1"
+            ).fetchone()
+            if empty_completed:
+                raise ValueError(
+                    f"Candidate has completed event with no fights: {empty_completed[1]}"
+                )
     return {'baseline':before, 'candidate':after, 'status':'candidate-only',
             'scope':'Integrity and append-only checks; not website promotion or freshness approval'}
 

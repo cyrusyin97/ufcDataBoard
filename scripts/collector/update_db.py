@@ -90,6 +90,11 @@ def ingest_event(conn: sqlite3.Connection, session, listed: dict, delay: float) 
     page = scraper.scrape_event(session, listed["url"])
     fight_ids = [b["fight_id"] for b in page["bouts"]]
     card_fighters = {f["id"]: f["name"] for b in page["bouts"] for f in b["fighters"]}
+    if not fight_ids or not card_fighters:
+        raise RuntimeError(
+            f"Event page returned no bouts or fighters ({listed['url']}); "
+            "refusing to mark event completed"
+        )
 
     counts = {"fighters": 0, "details": 0}
     for fighter_id in card_fighters:
@@ -100,6 +105,17 @@ def ingest_event(conn: sqlite3.Connection, session, listed: dict, delay: float) 
         with conn:
             load_fighter(conn, profile)
         counts["fighters"] += 1
+
+    placeholders = ", ".join("?" * len(fight_ids))
+    ingested_fights = conn.execute(
+        f"SELECT COUNT(DISTINCT id) FROM fights WHERE id IN ({placeholders})",
+        fight_ids,
+    ).fetchone()[0]
+    if ingested_fights == 0:
+        raise RuntimeError(
+            f"No fight rows were ingested from fighter profiles for {listed['name']}; "
+            "refusing to mark event completed"
+        )
 
     for fight_id in _missing_details(conn, fight_ids):
         time.sleep(delay)
@@ -124,12 +140,6 @@ def reconcile(conn: sqlite3.Connection, session, listed_events: list[dict],
     }
     for listed in listed_events:
         row = _event_row(conn, listed)
-        if row is not None and row["status"] == "completed":
-            summary["already_current"] += 1
-            continue
-
-        # Local completeness check: after a full scrape the DB already holds
-        # every bout; if nothing is missing, marking it costs zero requests.
         known_fights = (
             [r["id"] for r in conn.execute(
                 "SELECT id FROM fights WHERE event_id = ?", (row["id"],)
@@ -137,6 +147,12 @@ def reconcile(conn: sqlite3.Connection, session, listed_events: list[dict],
             if row is not None
             else []
         )
+        if row is not None and row["status"] == "completed" and known_fights:
+            summary["already_current"] += 1
+            continue
+
+        # Local completeness check: after a full scrape the DB already holds
+        # every bout; if nothing is missing, marking it costs zero requests.
         if known_fights and not _missing_details(conn, set(known_fights)):
             with conn:
                 _mark_completed(conn, listed)

@@ -47,3 +47,26 @@ def test_unpaired_new_history_rejected(baseline,tmp_path):
         conn.execute('INSERT INTO fights VALUES("new","a")')
     with pytest.raises(ValueError,match='perspectives'):
         validate(baseline,candidate)
+
+
+def test_completed_event_without_fights_rejected(tmp_path):
+    base = tmp_path / 'base.db'
+    cand = tmp_path / 'cand.db'
+    schema = (
+        'CREATE TABLE fighters(id TEXT); '
+        'CREATE TABLE events(id INTEGER, name TEXT, status TEXT); '
+        'CREATE TABLE fights(id TEXT, fighter_id TEXT, event_id INTEGER); '
+        'INSERT INTO fighters VALUES("a"), ("b"); '
+        'INSERT INTO events VALUES(1, "UFC 1", "completed"); '
+        'INSERT INTO fights VALUES("x", "a", 1), ("x", "b", 1);'
+    )
+    with sqlite3.connect(base) as conn:
+        conn.executescript(schema)
+    shutil.copyfile(base, cand)
+    with sqlite3.connect(cand) as conn:
+        conn.execute('INSERT INTO events VALUES(2, "Empty Event", "completed")')
+    with pytest.raises(ValueError, match='completed event with no fights'):
+        validate(base, cand)
+    with sqlite3.connect(cand) as conn:
+        conn.execute('INSERT INTO fights VALUES("y", "a", 2), ("y", "b", 2)')
+    assert validate(base, cand)['candidate']['counts']['events'] == 2

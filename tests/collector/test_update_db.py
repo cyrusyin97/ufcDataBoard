@@ -304,3 +304,122 @@ def test_history_pairing_stops_on_budget_or_wrong_source_identity(tmp_path,monke
     with pytest.raises(RuntimeError,match="identity mismatch"):
         update_db.repair_perspectives(conn,None,delay=0)
     conn.close()
+
+
+def test_parse_data_href_and_anchor_fallback():
+    event_html = """
+    <h2 class="b-content__title"><span class="b-content__title-highlight">UFC Fight Night</span></h2>
+    <ul>
+      <li class="b-list__box-list-item">Date: December 05, 2026</li>
+      <li class="b-list__box-list-item">Location: Las Vegas, Nevada, USA</li>
+    </ul>
+    <table><tbody>
+    <tr class="b-fight-details__table-row b-fight-details__table-row__hover row-clickable" data-href="/fight-details/87d213d3fe0bfe05">
+      <td><a href="/fighter-details/aaaaaaaaaaaaaaaa">Fighter A</a>
+          <a href="/fighter-details/dddddddddddddddd">Fighter B</a></td>
+    </tr>
+    <tr class="b-fight-details__table-row">
+      <td><a href="/fight-details/1111222233334444">win</a>
+          <a href="/fighter-details/bbbbbbbbbbbbbbbb">Fighter C</a>
+          <a href="/fighter-details/cccccccccccccccc">Fighter D</a></td>
+    </tr>
+    </tbody></table>
+    """
+    page = parse_event_page(event_html, url="/event-details/a1bf037613180253")
+    assert [b["fight_id"] for b in page["bouts"]] == [
+        "87d213d3fe0bfe05",
+        "1111222233334444",
+    ]
+    assert [b["fight_url"] for b in page["bouts"]] == [
+        f"{BASE}/fight-details/87d213d3fe0bfe05",
+        f"{BASE}/fight-details/1111222233334444",
+    ]
+
+    profile_html = """
+    <span class="b-content__title-highlight">Fighter A</span>
+    <span class="b-content__title-record">Record: 1-0-0</span>
+    <table><tbody>
+    <tr class="b-fight-details__table-row" data-href="/fight-details/9999999999999999">
+      <td class="b-fight-details__table-col"><p>next</p></td>
+      <td class="b-fight-details__table-col"><p>Fighter A</p><p>Future Opp</p></td>
+      <td class="b-fight-details__table-col"><p>--</p><p>--</p></td>
+      <td class="b-fight-details__table-col"><p>--</p><p>--</p></td>
+      <td class="b-fight-details__table-col"><p>--</p><p>--</p></td>
+      <td class="b-fight-details__table-col"><p>--</p><p>--</p></td>
+      <td class="b-fight-details__table-col"><p>UFC Next</p><p>Jan. 01, 2027</p></td>
+      <td class="b-fight-details__table-col"><p></p><p></p></td>
+      <td class="b-fight-details__table-col"><p></p></td>
+      <td class="b-fight-details__table-col"><p></p></td>
+    </tr>
+    <tr class="b-fight-details__table-row row-clickable" data-href="/fight-details/87d213d3fe0bfe05">
+      <td class="b-fight-details__table-col"><p>win</p></td>
+      <td class="b-fight-details__table-col"><p>Fighter A</p><p>Fighter B</p></td>
+      <td class="b-fight-details__table-col"><p>1</p><p>0</p></td>
+      <td class="b-fight-details__table-col"><p>12</p><p>4</p></td>
+      <td class="b-fight-details__table-col"><p>0</p><p>0</p></td>
+      <td class="b-fight-details__table-col"><p>0</p><p>0</p></td>
+      <td class="b-fight-details__table-col"><p>UFC Fight Night</p><p>Dec. 05, 2026</p></td>
+      <td class="b-fight-details__table-col"><p>KO/TKO</p><p>Punch</p></td>
+      <td class="b-fight-details__table-col"><p>2</p></td>
+      <td class="b-fight-details__table-col"><p>3:15</p></td>
+    </tr>
+    </tbody></table>
+    """
+    profile = parse_fighter_profile(profile_html, url="/fighter-details/aaaaaaaaaaaaaaaa")
+    assert len(profile["fights"]) == 1
+    assert profile["fights"][0]["fight_url"] == f"{BASE}/fight-details/87d213d3fe0bfe05"
+
+
+def test_reconcile_rejects_empty_event_and_recovers_empty_completed_event(tmp_path, monkeypatch):
+    conn = open_db(str(tmp_path / "ufc.db"))
+    empty_page = {**LISTED, "bouts": []}
+    monkeypatch.setattr(update_db.scraper, "scrape_event", lambda s, url: empty_page)
+
+    summary = update_db.reconcile(conn, session=None, listed_events=[LISTED], delay=0)
+    assert summary["ingested"] == 0
+    assert len(summary["failures"]) == 1
+    assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
+
+    # Simulate an existing DB where a prior broken run marked the event completed with 0 fights.
+    with conn:
+        update_db._mark_completed(conn, LISTED)
+    assert conn.execute("SELECT status FROM events WHERE name = ?", (LISTED["name"],)).fetchone()[0] == "completed"
+
+    event_page = parse_event_page(
+        EVENT_PAGE_HTML, url="http://ufcstats.com/event-details/aaaa111122223333"
+    )
+    monkeypatch.setattr(update_db.scraper, "scrape_event", lambda s, url: event_page)
+    monkeypatch.setattr(
+        update_db.scraper,
+        "scrape_fighter",
+        lambda s, url: {
+            **PROFILE,
+            "id": url.rsplit("/", 1)[1],
+            "url": url,
+        },
+    )
+    monkeypatch.setattr(update_db.scraper, "scrape_fight", lambda s, url: DETAILS)
+
+    summary = update_db.reconcile(conn, session=None, listed_events=[LISTED], delay=0)
+    assert summary["already_current"] == 0
+    assert summary["ingested"] == 1
+    assert summary["failures"] == []
+    assert conn.execute("SELECT COUNT(*) FROM fights").fetchone()[0] == 2
+    conn.close()
+
+
+def test_ingest_event_rejects_profiles_with_no_matching_fights(tmp_path, monkeypatch):
+    conn = open_db(str(tmp_path / "ufc.db"))
+    event_page = parse_event_page(
+        EVENT_PAGE_HTML, url="http://ufcstats.com/event-details/aaaa111122223333"
+    )
+    monkeypatch.setattr(update_db.scraper, "scrape_event", lambda s, url: event_page)
+    monkeypatch.setattr(
+        update_db.scraper,
+        "scrape_fighter",
+        lambda s, url: {**PROFILE, "id": url.rsplit("/", 1)[1], "url": url, "fights": []},
+    )
+    with pytest.raises(RuntimeError, match="No fight rows were ingested"):
+        update_db.ingest_event(conn, session=None, listed=LISTED, delay=0)
+    assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0
+    conn.close()
