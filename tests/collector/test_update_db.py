@@ -353,7 +353,7 @@ def test_parse_data_href_and_anchor_fallback():
       <td class="b-fight-details__table-col"><p></p></td>
     </tr>
     <tr class="b-fight-details__table-row row-clickable" data-href="/fight-details/87d213d3fe0bfe05">
-      <td class="b-fight-details__table-col"><p>win</p></td>
+      <td class="b-fight-details__table-col"><p>Loss</p></td>
       <td class="b-fight-details__table-col"><p>Fighter A</p><p>Fighter B</p></td>
       <td class="b-fight-details__table-col"><p>1</p><p>0</p></td>
       <td class="b-fight-details__table-col"><p>12</p><p>4</p></td>
@@ -369,6 +369,7 @@ def test_parse_data_href_and_anchor_fallback():
     profile = parse_fighter_profile(profile_html, url="/fighter-details/aaaaaaaaaaaaaaaa")
     assert len(profile["fights"]) == 1
     assert profile["fights"][0]["fight_url"] == f"{BASE}/fight-details/87d213d3fe0bfe05"
+    assert profile["fights"][0]["result"] == "loss"
 
 
 def test_reconcile_rejects_empty_event_and_recovers_empty_completed_event(tmp_path, monkeypatch):

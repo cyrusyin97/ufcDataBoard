@@ -71,6 +71,7 @@ INFO_KEY_MAP = {
     "TD Def.": "td_def",
     "Sub. Avg.": "sub_avg",   # submission attempts per 15 min
 }
+_INFO_KEY_LOOKUP = {k.lower().rstrip("."): v for k, v in INFO_KEY_MAP.items()}
 
 
 @dataclass
@@ -231,7 +232,7 @@ def _parse_info_list(soup: BeautifulSoup) -> dict:
             continue
         label = _text(title).rstrip(":")
         value = li.get_text(" ", strip=True)[len(_text(title)):].strip()
-        key = INFO_KEY_MAP.get(label)
+        key = _INFO_KEY_LOOKUP.get(label.lower().rstrip("."))
         if key and value and value != "--":
             out[key] = value
     return out
@@ -264,8 +265,8 @@ def parse_fight_history(soup: BeautifulSoup) -> list[dict]:
         cols = row.select("td.b-fight-details__table-col")
         if len(cols) < 10:
             continue
-        result = _text(cols[0].select_one("p"))
-        if result.lower() == "next":
+        result = _text(cols[0].select_one("p")).lower()
+        if result == "next":
             continue
 
         def pair(i: int) -> list[str]:

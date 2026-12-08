@@ -122,7 +122,7 @@ def prepare(db_path, config_path, cache_root, reviews_path, output_root, as_of, 
             'id': row['id'], 'fighterId': row['fighter_id'], 'opponentId': opponent_id,
             'opponentName': nullable(row['opponent']), 'eventId': event['ufcstats_id'] or 'local-event-' + str(event['id']),
             'eventName': event['name'], 'date': date_value(event['date']), 'location': nullable(event['location']),
-            'result': outcomes[row['result']], 'method': nullable(row['method']),
+            'result': outcomes[(row['result'] or '').strip().lower()], 'method': nullable(row['method']),
             'round': number(row['round']), 'time': nullable(row['time']), 'sourceUrl': nullable(row['fight_url'])})
     analysis = prepare_bouts(connection, config['divisions'], before, read_json(bout_policy_path)) if bout_policy_path else None
     connection.rollback()

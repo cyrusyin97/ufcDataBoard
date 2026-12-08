@@ -120,7 +120,7 @@ def prepare_bouts(connection, divisions, source_hash, policy):
              'boutType': d.get('bout_type'), 'eventName': event.get('name'), 'eventDate': date_value(event.get('date')),
              'sourceUrl': d.get('url'), 'capturedAt': d.get('scraped_at'), 'timeFormat': d.get('time_format'),
              'endRound': end, 'endTime': d.get('end_time'), 'method': d.get('method'),
-             'outcomes': [outcome_map.get(p['result']) for p in pair], 'periods': periods,
+             'outcomes': [outcome_map.get((p['result'] or '').strip().lower()) for p in pair], 'periods': periods,
              'issues': sorted(issues), 'referenceId': None}
         bundles.append(b)
         # Exclude aliases, absent fields, unknown classes, and nonstandard reference schedules.
