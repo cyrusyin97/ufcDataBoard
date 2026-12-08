@@ -389,6 +389,53 @@ export function useExperience(
       routeController.current = null;
     };
   }, [data, cancel, navigate, motion, initialFullHistory]);
+  // Speculative preparation shared by link intent and selection warm-up.
+  // Navigation takes ownership of a matching task through preloader.take.
+  const speculate = useCallback(
+    (target: ExperienceRoute) =>
+      preloader.start(routeUrl(target), async (signal) => {
+        const fighterReady = async (id: string, portrait: boolean) => {
+          // Ranked summaries are local, so the portrait does not wait for
+          // the record. This matches foreground preparation.
+          const bundleReady = store.load(id, signal, true, undefined, "low");
+          const summaryReady = data.fighters[id]
+            ? Promise.resolve(data.fighters[id])
+            : bundleReady.then((bundle) =>
+                store.summary(bundle, signal, undefined, "low"),
+              );
+          await Promise.all([
+            bundleReady,
+            portrait
+              ? summaryReady.then((summary) =>
+                  prepareFighter(summary, true, signal),
+                )
+              : summaryReady,
+          ]);
+        };
+        await Promise.all([
+          fighterReady(target.fighterId, true),
+          target.view === "bout"
+            ? boutStore
+                .load(
+                  target.boutId,
+                  target.fighterId,
+                  target.round,
+                  signal,
+                  undefined,
+                  "low",
+                )
+                .then((result) =>
+                  Promise.all(
+                    result.bout.fighterIds
+                      .filter((id) => id !== target.fighterId)
+                      .map((id) => fighterReady(id, false)),
+                  ),
+                )
+            : Promise.resolve(),
+        ]);
+      }),
+    [data, store, boutStore, preloader],
+  );
   useEffect(() => {
     const root = document.querySelector("main");
     if (!root) return;
@@ -426,49 +473,7 @@ export function useExperience(
       );
       if (preloader.has(routeUrl(target))) return;
       stop();
-      timer = setTimeout(
-        () =>
-          preloader.start(routeUrl(target), async (signal) => {
-            const fighterReady = async (id: string, portrait: boolean) => {
-              const bundle = await store.load(
-                id,
-                signal,
-                true,
-                undefined,
-                "low",
-              );
-              const summary = await store.summary(
-                bundle,
-                signal,
-                undefined,
-                "low",
-              );
-              if (portrait) await prepareFighter(summary, true, signal);
-            };
-            await Promise.all([
-              fighterReady(target.fighterId, true),
-              target.view === "bout"
-                ? boutStore
-                    .load(
-                      target.boutId,
-                      target.fighterId,
-                      target.round,
-                      signal,
-                      undefined,
-                      "low",
-                    )
-                    .then((result) =>
-                      Promise.all(
-                        result.bout.fighterIds
-                          .filter((id) => id !== target.fighterId)
-                          .map((id) => fighterReady(id, false)),
-                      ),
-                    )
-                : Promise.resolve(),
-            ]);
-          }),
-        150,
-      );
+      timer = setTimeout(() => speculate(target), 150);
     };
     const leave = (event: Event) => {
       const link = anchor(event.target);
@@ -497,7 +502,44 @@ export function useExperience(
       root.removeEventListener("focusout", leave);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [data, store, boutStore, preloader]);
+  }, [data, preloader, speculate]);
+  // Warm the selected fighter's History after the selection settles, so the
+  // first entry does not wait for the full record and full-body portrait.
+  // Touch and keyboard users get the benefit that hover intent gives mice.
+  const settledRankings =
+    state.phase === "rankings" && state.route.view === "rankings";
+  const { divisionId: warmDivision, fighterId: warmFighter } = state.route;
+  useEffect(() => {
+    if (!settledRankings) return;
+    const connection = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    if (connection?.saveData || /2g/.test(connection?.effectiveType ?? ""))
+      return;
+    const target: ExperienceRoute = {
+      view: "history",
+      divisionId: warmDivision,
+      fighterId: warmFighter,
+    };
+    let idle: number | undefined;
+    const run = () => {
+      if (!document.hidden && !preloader.has(routeUrl(target)))
+        speculate(target);
+    };
+    // A short dwell skips fighters that a drag or wheel only passes through.
+    const dwell = setTimeout(() => {
+      if ("requestIdleCallback" in window)
+        idle = requestIdleCallback(run, { timeout: 1500 });
+      else run();
+    }, 600);
+    // Do not cancel the task here: a click on History takes it over.
+    return () => {
+      clearTimeout(dwell);
+      if (idle !== undefined) cancelIdleCallback(idle);
+    };
+  }, [settledRankings, warmDivision, warmFighter, preloader, speculate]);
   const retry = () => {
     const target = state.target;
     if (target) void navigate(target.route, target.write);

@@ -33,3 +33,5 @@ Revision 1.12, 2026-11-09: Generate the rankings summary before build or develop
 Revision 1.13, 2026-11-12: Record intent preparation for History and Bout links and the embedded bout scoring reference. Record the hosted beta and weekly publication in status statements. The formal M5 release gates remain open.
 
 Revision 1.14, 2026-11-12: The user approved embedded fighter media and missing-bundle identity. A fighter bundle can contain its media roles. The browser no longer reads the archive index. A missing versioned bundle identifies an unknown fighter.
+
+Revision 1.15, 2026-12-08: The user requested three interaction changes. The division change and the Rankings-to-History entry take half of their previous time; each of their durations, offsets, and staggers is halved. The disabled division trigger keeps the default cursor. Every dial row keeps its headshot mounted, and unselected rows load eagerly at low priority. A settled rankings selection warms its History after a short dwell.

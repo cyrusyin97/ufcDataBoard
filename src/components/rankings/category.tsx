@@ -95,7 +95,7 @@ export function CategoryDropdown({
             show(event.key === "ArrowUp" ? divisions.length - 1 : selected);
           }
         }}
-        className="division-trigger flex min-h-[47px] w-full cursor-pointer items-center gap-3 border border-control-border bg-control-bg px-[14px] text-left hover:border-cream disabled:cursor-wait disabled:opacity-70"
+        className="division-trigger flex min-h-[47px] w-full cursor-pointer items-center gap-3 border border-control-border bg-control-bg px-[14px] text-left enabled:hover:border-cream disabled:cursor-default disabled:opacity-70"
       >
         <span className="text-[0.5rem] tracking-[.9px] text-muted">
           WEIGHT DIVISION

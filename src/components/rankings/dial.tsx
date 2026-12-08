@@ -226,19 +226,22 @@ export function RankingDial({
                   <div
                     className={`h-[57px] w-12 shrink-0 self-end overflow-hidden ${isSelected ? "bg-[#d3cfc8]" : "bg-[#282829]"}`}
                   >
-                    {visible && (
-                      <FighterImage
-                        key={fighter.id}
-                        image={fighter.thumbnail}
-                        variants={
-                          isSelected ? undefined : fighter.headshotVariants
-                        }
-                        sizes={isSelected ? undefined : "92px"}
-                        name={fighter.name}
-                        priority={isSelected ? undefined : "low"}
-                        className={`h-full w-full object-cover object-center ${isSelected ? "" : "grayscale"}`}
-                      />
-                    )}
+                    {/* Every row keeps its headshot mounted, so rows that
+                        rotate into view already have their pixels. Lazy
+                        loading never starts rows clipped by the dial, so
+                        unselected rows load eagerly at low priority. */}
+                    <FighterImage
+                      key={fighter.id}
+                      image={fighter.thumbnail}
+                      variants={
+                        isSelected ? undefined : fighter.headshotVariants
+                      }
+                      sizes={isSelected ? undefined : "92px"}
+                      name={fighter.name}
+                      eager={!isSelected}
+                      priority={isSelected ? undefined : "low"}
+                      className={`h-full w-full object-cover object-center ${isSelected ? "" : "grayscale"}`}
+                    />
                   </div>
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="font-display font-semibold text-[clamp(1.125rem,0.75rem+0.7395vw,1.5625rem)] leading-[1.05] tracking-[.1px] uppercase">

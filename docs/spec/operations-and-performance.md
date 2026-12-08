@@ -1,6 +1,6 @@
 # 10. Data operations, security, and delivery
 
-[Product Spec index](../product-spec.md) · Version 1.3 · Updated 2026-10-24.
+[Product Spec index](../product-spec.md) · Version 1.15 · Updated 2026-12-08.
 
 The build pins a single dataset version. Runtime pointer changes must not mix releases in an open experience.
 Use versioned artifact URLs with immutable one-year caching. `data/current.json` uses `no-store`.
@@ -64,6 +64,12 @@ Approved 2026-11-09. Build and development startup validate source bundles and p
 Recorded 2026-11-12. A mouse hover or keyboard focus on a History or Bout link starts one speculative preparation after 150 milliseconds. It loads the target fighter bundle and portrait. For a Bout link it also loads the bout and the other participant bundle. Only one speculative target exists. Leaving the link, a hidden document, or a different target cancels it. Touch pointers and the data-saver preference do not start it. Navigation to the same target takes ownership of the pending work. A failed speculative load publishes no result; navigation then loads the data again.
 
 An exported bout bundle embeds its scoring reference. The browser then needs one request for bout analysis. Separate reference files remain in the dataset. The browser requests the separate file when a bundle has no embedded reference. Releases exported before this change have no embedded references. Later exports include them and its version identity records bout delivery version 2.
+
+### Selection warm-up and dial headshots
+
+Approved 2026-12-08. When a rankings selection is committed and stays selected for 600 milliseconds, the browser warms the History of that fighter in an idle period. It uses the same speculative preparation as link intent: the full fighter bundle and the full-body portrait at low priority. A ranked portrait starts without waiting for the bundle. Only one speculative target exists. A newer selection, a different link intent, or navigation to another route replaces it. A click on History takes ownership of the pending work. The data-saver preference, a 2G connection type, and a hidden document do not start it. Touch and keyboard users get this preparation without hover.
+
+Every dial row keeps its headshot element mounted, also when the row is hidden. Unselected rows load eagerly at low fetch priority, because lazy loading does not start for rows clipped by the dial. The selected row keeps its previous loading behavior. A division with 16 entries adds up to 16 small headshot requests when it first appears.
 
 ### Unranked fighter loading
 

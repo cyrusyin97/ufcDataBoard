@@ -326,3 +326,10 @@ Date: 2026-11-12. The user approved this change.
 An unranked fighter needed three sequential requests: the archive index, the bundle, and the media manifest. The two shared files transferred approximately 250 KB compressed for one fighter of a few kilobytes. The user plans media for all fighters, which increases the media manifest with the fighter count.
 Embed each fighter's media roles in its bundle. The request size then depends on one fighter only. Use the 404 response of a versioned bundle as the unknown-fighter signal, as the bout store already does. Keep the media manifest and the index for build preparation, release checks, and media reuse. Keep the manifest fallback so that older releases remain readable. Record a fighter delivery version in the dataset identity.
 Parallel requests for the three files were rejected. They reduce round trips but keep the download size.
+
+## D36: Warm the selected History and mount all dial headshots
+
+Date: 2026-12-08. The user requested these changes.
+The first History entry from the rankings view waited for the full fighter bundle and the full-body portrait. On production from Singapore, preparation took approximately 390 ms on a first visit and 26 ms with a warm cache. Hover intent hides this only for mouse users. Warm the History of a settled selection after a 600 ms dwell and an idle callback. Reuse the single-target intent preloader so that clicks take ownership and newer intents replace stale work. The dwell avoids warming fighters that a drag or wheel only passes through.
+The dial mounted headshots only for rows near the center and used lazy loading. Rows that rotated into view showed an empty box until the first download completed. Rows clipped by the dial never started lazy loading. Mount every headshot and load unselected rows eagerly at low priority. A division has at most a few dozen small headshots, so the added transfer is bounded.
+Both changes add speculative transfer. Respect the data-saver preference for warm-up. Keep fetch priority low so that the selected portrait and data load first.

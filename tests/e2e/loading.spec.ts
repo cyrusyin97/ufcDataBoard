@@ -158,3 +158,70 @@ test("embedded media opens an unranked fighter without the index or media manife
     ),
   ).toBe(false);
 });
+
+test("a settled selection warms History without hover intent", async ({
+  page,
+}) => {
+  const version = JSON.parse(
+    readFileSync("public/data/current.json", "utf8"),
+  ).datasetVersion;
+  const media = JSON.parse(
+    readFileSync(`public/data/v1/${version}/media.json`, "utf8"),
+  );
+  const id = "e1248941344b3288";
+  const portrait = media.fighters[id].full_body.variants.at(-1).url;
+  let requests = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith(`/fighters/${id}.json`)) requests++;
+  });
+  const warmed = Promise.all([
+    page.waitForEvent("requestfinished", (r) =>
+      r.url().endsWith(`/fighters/${id}.json`),
+    ),
+    page.waitForEvent("requestfinished", (r) => r.url().endsWith(portrait)),
+  ]);
+  await page.goto(`/rankings?division=featherweight&selected=${id}`);
+  await page.waitForFunction(() => !!window.__ufcPerf);
+  await warmed;
+  await page.evaluate(() => window.__ufcPerf!.start());
+  // Dispatch the click directly, so no pointer hover starts intent preload.
+  await page
+    .getByRole("link", {
+      name: "Open recorded history for Alexander Volkanovski",
+      exact: true,
+    })
+    .dispatchEvent("click");
+  await expect(page.locator("main")).toHaveAttribute("data-phase", "history");
+  expect(requests).toBe(1);
+  const snapshot = await page.evaluate(() => {
+    window.__ufcPerf!.stop();
+    return window.__ufcPerf!.snapshot();
+  });
+  expect(snapshot.last?.prepare).toBeLessThan(150);
+});
+
+test("every dial row mounts its headshot before it rotates into view", async ({
+  page,
+}) => {
+  await page.goto("/rankings?division=featherweight");
+  const rows = page.locator("[role=listbox] [role=option]");
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(8);
+  await expect(
+    page.locator(
+      "[role=listbox] [role=option] img, [role=listbox] [role=option] span[role=img]",
+    ),
+  ).toHaveCount(count);
+  // Clipped rows never start lazy loading, so unselected rows are eager.
+  const loading = await rows.evaluateAll((elements) =>
+    elements
+      .filter((e) => e.getAttribute("aria-selected") !== "true")
+      .map((e) => e.querySelector("img")?.getAttribute("loading") ?? "none"),
+  );
+  loading.forEach((value) => expect(["eager", "none"]).toContain(value));
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("[role=listbox] [role=option] img")].every(
+      (i) => (i as HTMLImageElement).complete,
+    ),
+  );
+});

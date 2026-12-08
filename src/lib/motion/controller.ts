@@ -293,14 +293,15 @@ export class MotionController {
         );
       else tl.to({}, { duration: 0.01 });
     } else if (this.kind === "category") {
+      // Division change takes half of the V8 baseline time (durations x 0.5).
       [...heading, ...rows].forEach((el) =>
-        tl.to(el, { x: leftAway(el), duration: 0.34 }, 0),
+        tl.to(el, { x: leftAway(el), duration: 0.17 }, 0),
       );
       profile.forEach((el) =>
-        tl.to(el, { x: innerWidth - measure(el).x + 24, duration: 0.4 }, 0),
+        tl.to(el, { x: innerWidth - measure(el).x + 24, duration: 0.2 }, 0),
       );
-      tl.to(image, { opacity: 0, duration: 0.22 }, 0.1);
-      tl.to({}, { duration: 0.06 }, 0.4);
+      tl.to(image, { opacity: 0, duration: 0.11 }, 0.05);
+      tl.to({}, { duration: 0.03 }, 0.2);
     } else if (this.kind === "open") {
       rows.forEach((el, index) =>
         tl.to(
@@ -308,9 +309,10 @@ export class MotionController {
           {
             x: leftAway(el),
             opacity: 0,
-            duration: 0.3,
+            // Rankings-to-History runs at half of the approved 2026-11-02 schedule.
+            duration: 0.15,
           },
-          Math.min(index, 3) * 0.02,
+          Math.min(index, 3) * 0.01,
         ),
       );
       if (!rows.length) tl.to({}, { duration: 0.01 });
@@ -526,16 +528,16 @@ export class MotionController {
         tl.fromTo(
           el,
           { x: leftAway(el) },
-          { x: 0, duration: 0.56 },
-          index === 0 ? 0 : (index - 1) * 0.035,
+          { x: 0, duration: 0.28 },
+          index === 0 ? 0 : (index - 1) * 0.0175,
         ),
       );
       profile.forEach((el) =>
         tl.fromTo(
           el,
           { x: innerWidth - measure(el).x + 24 },
-          { x: 0, duration: 0.62 },
-          0.02,
+          { x: 0, duration: 0.31 },
+          0.01,
         ),
       );
       const center = this.track(
@@ -544,8 +546,8 @@ export class MotionController {
       tl.fromTo(
         [...images, ...center],
         { opacity: 0 },
-        { opacity: 1, duration: 0.42 },
-        0.1,
+        { opacity: 1, duration: 0.21 },
+        0.05,
       );
     } else {
       if (this.kind === "opponent" && this.source.size) {
@@ -581,7 +583,7 @@ export class MotionController {
                 x: this.figure!.x - measure(el).x,
                 y: this.figure!.y - measure(el).y,
               },
-              { x: 0, y: 0, duration: this.kind === "open" ? 0.58 : 0.85 },
+              { x: 0, y: 0, duration: this.kind === "open" ? 0.29 : 0.85 },
               0,
             ),
           );
@@ -594,9 +596,9 @@ export class MotionController {
               opacity: 1,
               x: 0,
               scale: 1,
-              duration: this.kind === "open" ? 0.52 : 0.75,
+              duration: this.kind === "open" ? 0.26 : 0.75,
             },
-            this.kind === "open" ? 0.06 : 0.15,
+            this.kind === "open" ? 0.03 : 0.15,
           );
         const selector = this.track(
           this.nodes("[aria-label='Ranking selector']"),
@@ -608,8 +610,8 @@ export class MotionController {
       tl.fromTo(
         images,
         { opacity: 0 },
-        { opacity: 1, duration: this.kind === "open" ? 0.48 : 0.62 },
-        this.kind === "open" ? 0.08 : 0.18,
+        { opacity: 1, duration: this.kind === "open" ? 0.24 : 0.62 },
+        this.kind === "open" ? 0.04 : 0.18,
       );
       if (this.overlays.length)
         tl.to(this.overlays, { opacity: 0, duration: 0.26 }, 0);

@@ -1,6 +1,6 @@
 # 3. User journeys
 
-[Product Spec index](../product-spec.md) · Version 1.6 · Updated 2026-11-02.
+[Product Spec index](../product-spec.md) · Version 1.15 · Updated 2026-12-08.
 
 These journeys cover the current interface, including normal paths and recovery branches.
 They do not imply that every input, device, and data combination has a separate automated test.
@@ -48,7 +48,7 @@ Entry: Open Weight Division in Rankings.
 
 The menu supports pointer selection, Arrow keys, Home, End, Enter, and Space.
 Escape, Tab, and an outside pointer action dismiss the menu. Escape restores trigger focus.
-The menu scrolls on narrow screens. Another category change is disabled during preparation and motion.
+The menu scrolls on narrow screens. Another category change is disabled during preparation and motion. The disabled trigger keeps the default cursor and does not show its hover border.
 Failure retains the current division and offers Retry. See J14.
 Evidence: `selector.spec.ts`, `all-divisions.spec.ts`, `foundation.spec.ts`, and `motion.spec.ts`.
 

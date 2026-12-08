@@ -75,6 +75,12 @@ test("category drawers cross both viewport edges and settle without residual sty
     });
     await chooseDivision(page, division);
     await expect(page.getByLabel("Weight division")).toBeDisabled();
+    // A disabled trigger keeps the default cursor, not a waiting cursor.
+    expect(
+      await page
+        .getByLabel("Weight division")
+        .evaluate((e) => getComputedStyle(e).cursor),
+    ).toBe("default");
     if (!samples.length)
       await page.screenshot({
         path: `test-results/m4-category-departure-${testInfo.project.name}.png`,
