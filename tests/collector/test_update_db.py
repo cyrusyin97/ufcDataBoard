@@ -8,7 +8,13 @@ import pytest
 
 from scripts.collector import update_db
 from scripts.collector.build_db import load_fight_details, load_fighter, open_db
-from scripts.collector.scrape_ufcstats import parse_event_listing, parse_event_page
+from scripts.collector.scrape_ufcstats import (
+    BASE,
+    fetch,
+    parse_event_listing,
+    parse_event_page,
+    parse_fighter_profile,
+)
 
 LISTING_HTML = """
 <table><tbody>
@@ -51,6 +57,16 @@ def test_parse_event_listing():
     ]
 
 
+def test_parse_event_listing_resolves_relative_url():
+    html = LISTING_HTML.replace(
+        "http://ufcstats.com/event-details/aaaa111122223333",
+        "/event-details/a1bf037613180253",
+    )
+    events = parse_event_listing(html)
+    assert events[0]["id"] == "a1bf037613180253"
+    assert events[0]["url"] == f"{BASE}/event-details/a1bf037613180253"
+
+
 def test_parse_event_page():
     page = parse_event_page(
         EVENT_PAGE_HTML, url="http://ufcstats.com/event-details/aaaa111122223333"
@@ -68,6 +84,67 @@ def test_parse_event_page():
             ],
         }
     ]
+
+
+def test_parse_relative_fight_and_profile_urls():
+    rel_event_html = (
+        EVENT_PAGE_HTML
+        .replace("http://ufcstats.com/fight-details/", "/fight-details/")
+        .replace("http://ufcstats.com/fighter-details/", "/fighter-details/")
+    )
+    page = parse_event_page(rel_event_html, url="/event-details/a1bf037613180253")
+    assert page["id"] == "a1bf037613180253"
+    assert page["url"] == f"{BASE}/event-details/a1bf037613180253"
+    assert page["bouts"][0]["fight_url"] == f"{BASE}/fight-details/bbbbbbbbbbbbbbb9"
+    assert page["bouts"][0]["fighters"] == [
+        {"id": "aaaaaaaaaaaaaaaa", "name": "Test Fighter"},
+        {"id": "dddddddddddddddd", "name": "New Guy"},
+    ]
+
+    profile_html = """
+    <span class="b-content__title-highlight">Test Fighter</span>
+    <span class="b-content__title-record">Record: 1-0-0</span>
+    <table><tbody>
+    <tr class="b-fight-details__table-row" data-link="/fight-details/bbbbbbbbbbbbbbb9">
+      <td class="b-fight-details__table-col"><p>win</p></td>
+      <td class="b-fight-details__table-col"><p>Test Fighter</p><p>New Guy</p></td>
+      <td class="b-fight-details__table-col"><p>1</p><p>0</p></td>
+      <td class="b-fight-details__table-col"><p>5</p><p>2</p></td>
+      <td class="b-fight-details__table-col"><p>0</p><p>0</p></td>
+      <td class="b-fight-details__table-col"><p>0</p><p>0</p></td>
+      <td class="b-fight-details__table-col"><p>UFC 999</p><p>Jul. 18, 2026</p></td>
+      <td class="b-fight-details__table-col"><p>KO/TKO</p><p>Punch</p></td>
+      <td class="b-fight-details__table-col"><p>1</p></td>
+      <td class="b-fight-details__table-col"><p>1:00</p></td>
+    </tr>
+    </tbody></table>
+    """
+    profile = parse_fighter_profile(profile_html, url="/fighter-details/aaaaaaaaaaaaaaaa")
+    assert profile["id"] == "aaaaaaaaaaaaaaaa"
+    assert profile["url"] == f"{BASE}/fighter-details/aaaaaaaaaaaaaaaa"
+    assert profile["fights"][0]["fight_url"] == f"{BASE}/fight-details/bbbbbbbbbbbbbbb9"
+
+
+def test_fetch_resolves_relative_url():
+    seen: list[tuple[str, dict]] = []
+
+    class DummyResponse:
+        text = "<html>ok</html>"
+
+        def raise_for_status(self):
+            return None
+
+    class DummySession:
+        def get(self, url, **kwargs):
+            seen.append((url, kwargs))
+            return DummyResponse()
+
+    body = fetch(DummySession(), "/event-details/a1bf037613180253")
+    assert body == "<html>ok</html>"
+    assert len(seen) == 1
+    expected_url = f"{BASE}/event-details/a1bf037613180253"
+    assert seen[0][0] == expected_url
+    assert seen[0][1]["headers"]["Referer"] == expected_url
 
 
 def test_norm_date():

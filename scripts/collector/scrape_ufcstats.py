@@ -24,6 +24,7 @@ import re
 import sys
 import time
 from dataclasses import asdict, dataclass
+from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
@@ -116,8 +117,14 @@ def _solve_challenge(js: str) -> tuple[str, int] | None:
     raise RuntimeError("Proof-of-work search space exhausted.")
 
 
+def _abs_url(url: str | None) -> str:
+    raw = (url or "").strip()
+    return urljoin(BASE, raw) if raw else ""
+
+
 def fetch(session: requests.Session, url: str, max_retries: int = 2) -> str:
     """GET a page, transparently clearing the proof-of-work wall if present."""
+    url = _abs_url(url)
     for attempt in range(max_retries + 1):
         resp = session.get(
             url,
@@ -173,7 +180,7 @@ def parse_fighter_links(html: str) -> list[FighterLink]:
         links = row.select("a.b-link")
         if not links:
             continue
-        href = links[0].get("href", "")
+        href = _abs_url(links[0].get("href", ""))
         id_match = FIGHTER_ID_RE.search(href)
         if not id_match:
             continue
@@ -237,7 +244,7 @@ def parse_fight_history(soup: BeautifulSoup) -> list[dict]:
     """
     fights: list[dict] = []
     for row in soup.select("tr.b-fight-details__table-row"):
-        link = row.get("data-link", "")
+        link = _abs_url(row.get("data-link", ""))
         if "fight-details" not in link:
             continue
         cols = row.select("td.b-fight-details__table-col")
@@ -273,6 +280,7 @@ def parse_fight_history(soup: BeautifulSoup) -> list[dict]:
 
 def parse_fighter_profile(html: str, url: str = "") -> dict:
     """Parse a fighter-details page into a record matching the JSONL card format."""
+    url = _abs_url(url)
     soup = BeautifulSoup(html, "html.parser")
     name = _text(soup.select_one("span.b-content__title-highlight"))
     nickname = _text(soup.select_one("p.b-content__Nickname"))
@@ -293,6 +301,7 @@ def parse_fighter_profile(html: str, url: str = "") -> dict:
 
 
 def scrape_fighter(session: requests.Session, url: str) -> dict:
+    url = _abs_url(url)
     return parse_fighter_profile(fetch(session, url), url=url)
 
 
@@ -374,13 +383,14 @@ def parse_fight_details(html: str, url: str = "") -> dict:
     fight-level totals row. Early fights without stat tables still yield the
     metadata with an empty round_stats list.
     """
+    url = _abs_url(url)
     soup = BeautifulSoup(html, "html.parser")
     fid_match = FIGHT_ID_RE.search(url)
 
     fighters = []
     for person in soup.select("div.b-fight-details__person"):
         link = person.select_one("a.b-fight-details__person-link")
-        id_match = FIGHTER_ID_RE.search(link.get("href", "") if link else "")
+        id_match = FIGHTER_ID_RE.search(_abs_url(link.get("href", "")) if link else "")
         fighters.append(
             {
                 "id": id_match.group(1) if id_match else "",
@@ -444,6 +454,7 @@ def parse_fight_details(html: str, url: str = "") -> dict:
 
 
 def scrape_fight(session: requests.Session, url: str) -> dict:
+    url = _abs_url(url)
     return parse_fight_details(fetch(session, url), url=url)
 
 
@@ -455,14 +466,15 @@ def parse_event_listing(html: str) -> list[dict]:
         link = row.select_one("a.b-link")
         if not link:
             continue
-        id_match = EVENT_ID_RE.search(link.get("href", ""))
+        href = _abs_url(link.get("href", ""))
+        id_match = EVENT_ID_RE.search(href)
         if not id_match:
             continue
         cells = row.select("td")
         out.append(
             {
                 "id": id_match.group(1),
-                "url": link.get("href"),
+                "url": href,
                 "name": _text(link),
                 "date": _text(row.select_one("span.b-statistics__date")),
                 "location": _text(cells[1]) if len(cells) > 1 else "",
@@ -478,6 +490,7 @@ def list_completed_events(session: requests.Session) -> list[dict]:
 
 def parse_event_page(html: str, url: str = "") -> dict:
     """An event-details page: meta plus every bout's fight id and fighters."""
+    url = _abs_url(url)
     soup = BeautifulSoup(html, "html.parser")
     id_match = EVENT_ID_RE.search(url)
 
@@ -490,18 +503,19 @@ def parse_event_page(html: str, url: str = "") -> dict:
 
     bouts: list[dict] = []
     for row in soup.select("tr.b-fight-details__table-row"):
-        fight_match = FIGHT_ID_RE.search(row.get("data-link", ""))
+        fight_url = _abs_url(row.get("data-link", ""))
+        fight_match = FIGHT_ID_RE.search(fight_url)
         if not fight_match:
             continue
         fighters = []
         for a in row.select("a"):
-            fighter_match = FIGHTER_ID_RE.search(a.get("href", ""))
+            fighter_match = FIGHTER_ID_RE.search(_abs_url(a.get("href", "")))
             if fighter_match:
                 fighters.append({"id": fighter_match.group(1), "name": _text(a)})
         bouts.append(
             {
                 "fight_id": fight_match.group(1),
-                "fight_url": row.get("data-link", ""),
+                "fight_url": fight_url,
                 "fighters": fighters,
             }
         )
@@ -517,6 +531,7 @@ def parse_event_page(html: str, url: str = "") -> dict:
 
 
 def scrape_event(session: requests.Session, url: str) -> dict:
+    url = _abs_url(url)
     return parse_event_page(fetch(session, url), url=url)
 
 
